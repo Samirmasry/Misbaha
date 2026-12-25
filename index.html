@@ -1,0 +1,1888 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light" />
+    <meta name="theme-color" content="#f6f0df" />
+    <meta name="description" content="عداد مسبحة للأذكار: عدّ بهدف أو بدون، وكل ذكر له عدّاده المحفوظ على جهازك." />
+    <link rel="icon" href="data:," />
+    <title>عداد مسبحة الأذكار</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Amiri:wght@700&family=Scheherazade+New:wght@400;700&family=Share+Tech+Mono&family=Tajawal:wght@400;500;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --bg: #f6f0df;
+        --card: #ffffff;
+        --ink: #1d2a30;
+        --muted: #66767c;
+        --teal: #128091;
+        --teal-dark: #0d5f6d;
+        --teal-soft: #eef7f7;
+        --teal-line: #cfe6e6;
+        --gold: #8f6b0f;
+        --panel: #f7f2e3;
+        --line: #e3dcc8;
+        --red: #d8232a;
+        --red-dark: #a30f16;
+        --radius: 18px;
+        /* Vocalized Naskh for dua/dhikr text: traditional letterforms with
+           clear, well-placed tashkeel, unlike the UI sans (Tajawal). */
+        --font-naskh: "Scheherazade New", "Amiri", serif;
+      }
+
+      * { box-sizing: border-box; }
+      html { -webkit-text-size-adjust: 100%; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: "Tajawal", system-ui, -apple-system, "Segoe UI", sans-serif;
+        padding: 18px 12px max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+        touch-action: manipulation;
+      }
+      button, input, textarea { font: inherit; }
+      button { cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+      button:focus-visible, input:focus-visible, textarea:focus-visible {
+        outline: 3px solid rgba(18, 128, 145, 0.45);
+        outline-offset: 2px;
+      }
+
+      .page {
+        max-width: 580px;
+        margin: 0 auto;
+        background: var(--card);
+        border-radius: 26px;
+        box-shadow: 0 14px 40px rgba(84, 70, 30, 0.14);
+        padding: 20px 16px 22px;
+      }
+      h1 {
+        margin: 2px 0 16px;
+        text-align: center;
+        font-size: 28px;
+        font-weight: 800;
+        line-height: 1.3;
+      }
+      .frame {
+        border: 14px solid var(--teal);
+        border-radius: 32px;
+        padding: 20px 18px 24px;
+        background: #fff;
+      }
+      @media (max-width: 420px) {
+        .page { padding: 16px 10px 18px; border-radius: 22px; }
+        .frame { border-width: 11px; border-radius: 27px; padding: 16px 13px 20px; }
+        h1 { font-size: 25px; }
+      }
+
+      /* Verse */
+      .verse { text-align: center; margin-bottom: 16px; }
+      .ornament {
+        display: flex; align-items: center; justify-content: center; gap: 8px;
+        color: var(--gold); margin: 2px auto;
+        max-width: 230px;
+      }
+      .ornament .dash { flex: 1; border-top: 2px dashed rgba(143, 107, 15, 0.55); }
+      .ornament .diamond {
+        width: 7px; height: 7px; background: var(--gold);
+        transform: rotate(45deg); flex: none; opacity: 0.8;
+      }
+      .verse p {
+        margin: 4px 0;
+        font-family: "Amiri", serif;
+        font-size: 36px;
+        font-weight: 700;
+        line-height: 1.5;
+        color: var(--gold);
+      }
+
+      /* Current dhikr: scrolling banner (marquee) above the red counter */
+      .dhikr-box {
+        position: relative;
+        background: var(--teal-soft);
+        border: 1px solid var(--teal-line);
+        border-radius: 16px;
+        padding: 6px 0 8px;
+        text-align: center;
+        overflow: hidden;
+      }
+      /* One shared typography for every wird text: morning and evening
+         adhkar and the Quran / Prophetic duas all render through these
+         two elements, so the duas match the adhkar font, size and
+         weight exactly — in the scrolling banner and when it is still. */
+      .dhikr-text, .marquee-track {
+        font-family: var(--font-naskh);
+        font-size: 32px;
+        font-weight: 700;
+        line-height: 1.85;
+        color: var(--teal-dark);
+      }
+      .dhikr-text {
+        margin: 0;
+        padding: 0 14px;
+        overflow-wrap: anywhere;
+      }
+      .dhikr-text.long, .marquee-track.long { font-size: 27px; }
+      .dhikr-text.xlong, .marquee-track.xlong { font-size: 24px; }
+
+      /* The banner track runs rightward, the natural direction for Arabic:
+         new text enters from the left and is read right-to-left as it passes.
+         The track holds two identical groups, so translating by half its
+         width loops seamlessly with no jump. */
+      .marquee {
+        direction: ltr;
+        overflow: hidden;
+        /* Room above/below so stacked tashkeel is never clipped */
+        padding: 6px 0;
+        -webkit-mask-image: linear-gradient(90deg, transparent, #000 30px, #000 calc(100% - 30px), transparent);
+        mask-image: linear-gradient(90deg, transparent, #000 30px, #000 calc(100% - 30px), transparent);
+      }
+      .marquee-track {
+        display: flex;
+        width: max-content;
+        will-change: transform;
+      }
+      .marquee-group {
+        display: flex;
+        align-items: center;
+        flex: none;
+      }
+      .marquee-item {
+        direction: rtl;
+        unicode-bidi: isolate;
+        display: inline-flex;
+        align-items: center;
+        gap: 52px;
+        padding: 0 26px;
+        white-space: nowrap;
+      }
+      .marquee-sep {
+        color: var(--gold);
+        font-size: 11px;
+        line-height: 1;
+      }
+      .dhikr-box.motion .marquee-track {
+        animation: marquee-scroll var(--marquee-duration, 16s) linear infinite;
+      }
+      @keyframes marquee-scroll {
+        from { transform: translateX(-50%); }
+        to { transform: translateX(0); }
+      }
+      /* Pause while hovered or touched, so the text can be read in place */
+      .marquee:hover .marquee-track,
+      .marquee.is-paused .marquee-track {
+        animation-play-state: paused;
+      }
+      /* Motion on: banner shows, static text stays for screen readers only.
+         Motion off: banner hides and the dhikr sits still, centered. */
+      .dhikr-box.motion .dhikr-text {
+        position: absolute;
+        width: 1px; height: 1px;
+        padding: 0;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+      .dhikr-box:not(.motion) .marquee { display: none; }
+      /* «إيقاف الحركة» sits above the scrolling dhikr, centered. */
+      .motion-top {
+        display: flex; align-items: center; justify-content: center;
+        padding: 0 10px;
+      }
+      .motion-controls {
+        display: flex; align-items: center; justify-content: center;
+        flex-wrap: wrap; gap: 2px 10px;
+        padding: 0 10px;
+      }
+      .motion-toggle {
+        background: none; border: 0; padding: 8px 10px;
+        min-height: 44px;
+        color: var(--teal-dark);
+        font-size: 16.5px; font-weight: 700;
+        text-decoration: underline;
+        text-underline-offset: 4px;
+      }
+      .speed-controls {
+        display: flex; align-items: center; justify-content: center;
+        flex-wrap: wrap; gap: 4px;
+        direction: ltr;
+      }
+      .speed-btn {
+        min-width: 44px; min-height: 38px;
+        padding: 4px 6px;
+        border: 1.5px solid var(--teal-line); border-radius: 999px;
+        background: #fff; color: var(--teal-dark);
+        font-size: 15px; font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        transition: transform 0.07s ease, background 0.15s ease, color 0.15s ease;
+      }
+      .speed-btn:active { transform: scale(0.96); }
+      .speed-btn.selected {
+        background: var(--teal); border-color: var(--teal); color: #fff; font-weight: 800;
+      }
+
+      /* Red counter device */
+      .device-wrap { display: flex; flex-direction: column; align-items: center; margin-top: 20px; }
+      .device {
+        position: relative;
+        width: min(302px, 80vw);
+        aspect-ratio: 0.76;
+        border-radius: 48% 48% 50% 50% / 37% 37% 45% 45%;
+        background:
+          radial-gradient(120% 90% at 30% 12%, rgba(255,255,255,0.38), rgba(255,255,255,0) 46%),
+          linear-gradient(160deg, #ef3a40 0%, var(--red) 42%, var(--red-dark) 100%);
+        box-shadow:
+          inset 0 -18px 30px rgba(90, 0, 5, 0.45),
+          inset 0 10px 22px rgba(255, 255, 255, 0.28),
+          0 22px 34px rgba(163, 15, 22, 0.30);
+        display: flex; flex-direction: column; align-items: center;
+        padding: 9% 11% 8%;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      .device .hole {
+        width: 17px; height: 17px; border-radius: 50%;
+        background: radial-gradient(circle at 38% 34%, #ffffff, #d9d2c4 70%, #b7ae9c);
+        box-shadow: inset 0 2px 4px rgba(0,0,0,0.35), 0 1px 1px rgba(255,255,255,0.5);
+        margin-bottom: 5%;
+        flex: none;
+      }
+      .lcd-bezel {
+        width: 100%;
+        background: linear-gradient(180deg, #2b2b2b, #0d0d0d);
+        border-radius: 15px;
+        padding: 7px;
+        box-shadow: inset 0 2px 6px rgba(0,0,0,0.8), 0 1px 0 rgba(255,255,255,0.35);
+      }
+      .lcd {
+        position: relative;
+        background: linear-gradient(180deg, #aeb8ab, #96a294 55%, #a3aea0);
+        border-radius: 9px;
+        height: 66px;
+        overflow: hidden;
+        box-shadow: inset 0 3px 8px rgba(40, 55, 40, 0.45);
+        direction: ltr;
+      }
+      .lcd .ghost, .lcd .count {
+        position: absolute; inset: 0;
+        display: flex; align-items: center; justify-content: flex-end;
+        padding: 0 12px;
+        font-family: "Share Tech Mono", "Courier New", monospace;
+        font-size: 47px; line-height: 1;
+        letter-spacing: 2px;
+      }
+      .lcd .ghost { color: rgba(52, 66, 54, 0.20); }
+      .lcd .count { color: #14181a; font-weight: 700; }
+      .lcd .count.pop { animation: pop 0.16s ease-out; }
+      @keyframes pop { 40% { transform: scale(1.05); } }
+      .device-labels {
+        width: 92%;
+        display: flex; justify-content: space-between;
+        direction: ltr;
+        color: #fff;
+        font-size: 13px; font-weight: 800; letter-spacing: 1.5px;
+        margin: 9px 0 2px;
+        text-shadow: 0 1px 2px rgba(0,0,0,0.35);
+      }
+      .device-buttons {
+        position: relative;
+        width: 100%; flex: 1;
+        display: flex; align-items: center; justify-content: center;
+      }
+      .count-btn {
+        width: 136px; height: 136px;
+        border-radius: 50%;
+        border: 0;
+        padding: 13px;
+        background: conic-gradient(from 210deg, #f4f4f4, #9aa0a3, #e8e8e8, #7e858a, #f0f0f0);
+        box-shadow: 0 8px 18px rgba(70, 0, 4, 0.45), inset 0 2px 5px rgba(255,255,255,0.8);
+        transition: transform 0.07s ease, box-shadow 0.07s ease;
+      }
+      .count-btn .inner {
+        display: block; width: 100%; height: 100%; border-radius: 50%;
+        background: radial-gradient(circle at 36% 30%, #ffffff, #ececec 55%, #c9cdd0 100%);
+        box-shadow: inset 0 -8px 16px rgba(120,128,134,0.45), inset 0 6px 12px rgba(255,255,255,0.9);
+      }
+      .count-btn:active, .count-btn.pressed {
+        transform: scale(0.955);
+        box-shadow: 0 3px 9px rgba(70, 0, 4, 0.5), inset 0 2px 5px rgba(255,255,255,0.8);
+      }
+      .reset-btn {
+        position: absolute;
+        right: 2px; top: 6px;
+        width: 44px; height: 44px;
+        border-radius: 50%;
+        border: 3px solid rgba(255,255,255,0.75);
+        background: radial-gradient(circle at 36% 30%, #c6cbce, #7d858b 75%);
+        box-shadow: 0 4px 9px rgba(70, 0, 4, 0.45), inset 0 -3px 6px rgba(0,0,0,0.3);
+        transition: transform 0.07s ease;
+      }
+      .reset-btn:active { transform: scale(0.92); }
+      .hint { margin: 16px 0 0; font-size: 16px; font-weight: 700; text-align: center; }
+      .hint .kbd { color: var(--muted); font-weight: 500; font-size: 14px; }
+
+      /* Status + progress */
+      .status { margin-top: 18px; text-align: center; }
+      .remaining { font-size: 21px; font-weight: 800; margin: 0 0 10px; }
+      .remaining.done { color: var(--teal-dark); }
+      .progress-row { display: flex; align-items: center; gap: 12px; }
+      .progress-track {
+        flex: 1; height: 15px; border-radius: 999px;
+        background: #e9e2cd;
+        box-shadow: inset 0 1px 3px rgba(90, 75, 30, 0.25);
+        overflow: hidden;
+      }
+      .progress-fill {
+        height: 100%; width: 0%;
+        border-radius: 999px;
+        background: linear-gradient(90deg, var(--teal-dark), var(--teal));
+        transition: width 0.35s ease;
+      }
+      .progress-pct {
+        min-width: 62px; text-align: center;
+        font-size: 17px; font-weight: 800; color: var(--teal-dark);
+        font-variant-numeric: tabular-nums;
+      }
+
+      /* Actions */
+      .actions { display: flex; gap: 10px; margin-top: 16px; }
+      .btn {
+        border-radius: 999px;
+        min-height: 54px;
+        padding: 8px 18px;
+        font-size: 18px; font-weight: 800;
+        border: 1.5px solid var(--line);
+        background: #fff; color: var(--ink);
+        transition: transform 0.07s ease, background 0.15s ease;
+      }
+      .btn:active { transform: scale(0.98); }
+      .btn:disabled { opacity: 0.42; cursor: default; }
+      .btn.undo { flex: 0 0 31%; }
+      .btn.next {
+        flex: 1;
+        background: var(--teal); border-color: var(--teal); color: #fff;
+        display: flex; flex-direction: column; align-items: center; justify-content: center;
+        gap: 0; line-height: 1.35; padding: 7px 12px;
+      }
+      .btn.next small { font-size: 13.5px; font-weight: 500; opacity: 0.88; }
+      .btn.next.pulse { animation: nextpulse 1.1s ease-in-out infinite alternate; }
+      @keyframes nextpulse {
+        from { box-shadow: 0 0 0 0 rgba(18,128,145,0.0); }
+        to { box-shadow: 0 0 0 6px rgba(18,128,145,0.22); }
+      }
+      .message {
+        min-height: 26px; margin: 10px 0 0;
+        text-align: center; font-size: 15.5px; font-weight: 700; color: var(--teal-dark);
+      }
+      .message.error { color: #b3261e; }
+
+      /* Sections */
+      section { margin-top: 24px; }
+      section > h2 { font-size: 18px; font-weight: 800; margin: 0 0 12px; color: var(--ink); }
+      section > h2 .sub { font-size: 14px; font-weight: 500; color: var(--muted); }
+
+      .presets, .daily { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+      .preset, .daily-btn {
+        min-height: 68px;
+        border-radius: var(--radius);
+        border: 1.5px solid var(--line);
+        background: #fff;
+        padding: 9px 12px;
+        display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+        color: var(--ink);
+        transition: transform 0.07s ease, background 0.15s ease, border-color 0.15s ease;
+      }
+      .preset:active, .daily-btn:active { transform: scale(0.98); }
+      .preset .name, .daily-btn .name {
+        font-family: var(--font-naskh);
+        font-size: 22px; font-weight: 700; line-height: 1.6;
+      }
+      .preset .meta, .daily-btn .meta { font-size: 13.5px; font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; }
+      .preset.selected, .daily-btn.selected { background: var(--teal); border-color: var(--teal); color: #fff; }
+      .preset.selected .meta, .daily-btn.selected .meta { color: rgba(255,255,255,0.88); }
+      /* A long dhikr takes the full row so its whole text stays readable
+         inside the button instead of stacking in a half-width column. */
+      .preset-wide { grid-column: 1 / -1; padding: 12px 16px; }
+      .preset-wide .name { font-size: 20.5px; line-height: 1.9; }
+
+      /* Three aligned columns; the last one (leftmost in RTL, holding
+         «عدد مخصص») is wider so its two-word label always fits inside
+         the pill on narrow phones instead of spilling off-screen. */
+      .goal-row {
+        display: grid;
+        grid-template-columns: 1fr 1fr 1.3fr;
+        gap: 9px;
+        align-items: center;
+      }
+      .goal-label { font-size: 17px; font-weight: 700; color: var(--muted); margin-inline-end: 2px; }
+      .pill {
+        min-height: 50px; min-width: 0; width: 100%;
+        padding: 6px 4px;
+        text-align: center;
+        border-radius: 999px;
+        white-space: nowrap;
+        border: 1.5px solid var(--line);
+        background: #fff; color: var(--ink);
+        font-size: 18px; font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        transition: transform 0.07s ease, background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+      }
+      .pill[data-goal="custom"] {
+        font-size: clamp(13.5px, 4.2vw, 16px);
+        padding-inline: 2px;
+      }
+      .pill:active { transform: scale(0.97); }
+      .pill.selected {
+        border-color: var(--teal); color: var(--teal-dark);
+        background: var(--teal-soft); font-weight: 800;
+        box-shadow: inset 0 0 0 1px var(--teal);
+      }
+
+      .panel {
+        background: var(--panel);
+        border-radius: var(--radius);
+        padding: 16px;
+        margin-top: 14px;
+      }
+      .panel h3 { margin: 0 0 12px; font-size: 17px; font-weight: 800; }
+      .panel[hidden] { display: none; }
+      .custom-goal-row { display: flex; gap: 10px; }
+      .custom-goal-row input {
+        flex: 1; min-width: 0;
+        min-height: 54px;
+        border: 1.5px solid #c9cfc9; border-radius: 13px;
+        background: #fff; padding: 8px 14px;
+        font-size: 19px; font-weight: 700; text-align: center;
+        font-variant-numeric: tabular-nums;
+      }
+      .btn-solid {
+        min-height: 54px; padding: 8px 26px;
+        border: 0; border-radius: 13px;
+        background: var(--teal-dark); color: #fff;
+        font-size: 18px; font-weight: 800;
+        transition: transform 0.07s ease;
+      }
+      .btn-solid:active { transform: scale(0.98); }
+      textarea {
+        width: 100%;
+        min-height: 96px;
+        border: 1.5px solid #c9cfc9; border-radius: 13px;
+        background: #fff; padding: 12px 14px;
+        font-family: var(--font-naskh);
+        font-size: 22px; line-height: 1.9; resize: vertical;
+      }
+      .custom-dhikr-actions { display: flex; gap: 10px; margin-top: 12px; }
+      .custom-dhikr-actions .btn-solid { flex: 1; border-radius: 999px; }
+      .custom-dhikr-actions .btn { flex: 0 0 30%; }
+
+      /* Dua picker: arrow beside the custom-dhikr field */
+      .custom-dhikr-row { display: flex; gap: 10px; align-items: stretch; }
+      .custom-dhikr-row textarea { flex: 1; min-width: 0; }
+      .dua-arrow {
+        flex: none; width: 56px;
+        border: 1.5px solid var(--teal-line); border-radius: 13px;
+        background: var(--teal-soft); color: var(--teal-dark);
+        font-size: 22px; line-height: 1;
+        display: flex; align-items: center; justify-content: center;
+        transition: transform 0.07s ease, background 0.15s ease;
+      }
+      .dua-arrow:active { transform: scale(0.97); }
+      .dua-arrow span { display: block; transition: transform 0.2s ease; }
+      .dua-arrow[aria-expanded="true"] { background: var(--teal); color: #fff; border-color: var(--teal); }
+      .dua-arrow[aria-expanded="true"] span { transform: rotate(180deg); }
+      .dua-picker {
+        margin-top: 12px;
+        background: #fff;
+        border: 1.5px solid var(--teal-line);
+        border-radius: 14px;
+        padding: 12px;
+      }
+      .dua-picker[hidden] { display: none; }
+      .dua-picker-title { margin: 0 0 10px; font-size: 16px; font-weight: 800; color: var(--teal-dark); }
+      .dua-picker input[type="search"] {
+        width: 100%; min-height: 50px;
+        border: 1.5px solid #c9cfc9; border-radius: 12px;
+        background: #fff; padding: 8px 14px;
+        font-size: 17px;
+      }
+      .dua-picker-status { margin: 8px 2px; font-size: 14px; font-weight: 500; color: var(--muted); }
+      .dua-list {
+        max-height: 52vh; overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
+        display: grid; gap: 6px;
+        padding-inline-end: 2px;
+      }
+      .dua-item {
+        width: 100%; min-height: 52px;
+        display: flex; align-items: center; gap: 10px;
+        background: #fff; color: var(--ink);
+        border: 1.5px solid var(--line); border-radius: 12px;
+        padding: 8px 12px; text-align: start;
+        transition: transform 0.07s ease, border-color 0.15s ease, background 0.15s ease;
+      }
+      .dua-item:active { transform: scale(0.99); }
+      .dua-item .dua-num {
+        flex: none; min-width: 38px; text-align: center;
+        background: var(--teal-soft); color: var(--teal-dark);
+        border-radius: 999px; padding: 3px 8px;
+        font-size: 15px; font-weight: 800;
+        font-variant-numeric: tabular-nums;
+      }
+      .dua-item .dua-start {
+        flex: 1; min-width: 0;
+        font-family: var(--font-naskh);
+        font-size: 20px; font-weight: 400; line-height: 1.8;
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      }
+      .dua-item.selected { background: var(--teal-soft); border-color: var(--teal); }
+      .dua-item.selected .dua-num { background: var(--teal); color: #fff; }
+      .dua-item.selected .dua-start { font-weight: 700; color: var(--teal-dark); }
+      .dua-picker-empty { margin: 10px 0 2px; text-align: center; color: var(--muted); font-size: 15.5px; }
+      .dua-picker-empty[hidden] { display: none; }
+
+      /* Today + recent */
+      .today {
+        display: flex; align-items: center; justify-content: space-between; gap: 14px;
+        background: var(--teal-soft);
+        border: 1px solid var(--teal-line);
+        border-radius: var(--radius);
+        padding: 14px 18px;
+      }
+      .today .label { font-size: 17px; font-weight: 800; color: var(--teal-dark); }
+      .today .label small { display: block; font-size: 13.5px; font-weight: 500; color: var(--muted); margin-top: 2px; }
+      .today .total {
+        font-size: 36px; font-weight: 800; color: var(--teal-dark); line-height: 1;
+        font-variant-numeric: tabular-nums;
+      }
+      .recent { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }
+      .recent li button {
+        width: 100%;
+        min-height: 52px;
+        display: flex; align-items: center; justify-content: space-between; gap: 12px;
+        background: #fff;
+        border: 1.5px solid var(--line);
+        border-radius: 14px;
+        padding: 8px 16px;
+        color: var(--ink); text-align: start;
+        transition: transform 0.07s ease, border-color 0.15s ease;
+      }
+      .recent li button:active { transform: scale(0.99); }
+      .recent .rname {
+        font-family: var(--font-naskh);
+        font-size: 20px; font-weight: 700; line-height: 1.7;
+        overflow-wrap: anywhere;
+      }
+      .recent .rcount {
+        flex: none;
+        font-size: 15.5px; font-weight: 800; color: var(--teal-dark);
+        background: var(--teal-soft); border-radius: 999px; padding: 3px 13px;
+        font-variant-numeric: tabular-nums;
+      }
+      .recent-empty { margin: 12px 0 0; color: var(--muted); font-size: 15.5px; text-align: center; }
+
+      footer {
+        text-align: center; color: var(--muted);
+        font-size: 15.5px; line-height: 1.75;
+        padding: 16px 8px 2px;
+      }
+      footer p { margin: 0; }
+
+      @media (prefers-reduced-motion: reduce) {
+        /* The banner itself is governed by the «إيقاف الحركة» toggle. */
+        .lcd .count.pop,
+        .btn.next.pulse { animation: none; }
+        .progress-fill { transition: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="page">
+      <h1>عداد مسبحة الأذكار</h1>
+
+      <div class="frame">
+        <div class="verse" aria-hidden="true">
+          <div class="ornament"><span class="diamond"></span><span class="dash"></span><span class="diamond"></span><span class="dash"></span><span class="diamond"></span></div>
+          <p>وَلَذِكْرُ اللَّهِ أَكْبَرُ</p>
+          <div class="ornament"><span class="diamond"></span><span class="dash"></span><span class="diamond"></span><span class="dash"></span><span class="diamond"></span></div>
+        </div>
+
+        <div class="dhikr-box motion" id="dhikrBox">
+          <div class="motion-top">
+            <button type="button" class="motion-toggle" id="motionToggle" aria-pressed="true">إيقاف الحركة</button>
+          </div>
+          <div class="marquee" id="dhikrMarquee" aria-hidden="true">
+            <div class="marquee-track" id="marqueeTrack"></div>
+          </div>
+          <p class="dhikr-text" id="dhikrText">اللهم صل وسلم على نبينا محمد</p>
+          <div class="motion-controls">
+            <div class="speed-controls" role="group" aria-label="سرعة حركة البانر">
+              <button type="button" class="speed-btn" data-speed="1" aria-pressed="false">1x</button>
+              <button type="button" class="speed-btn" data-speed="1.5" aria-pressed="true">1.5x</button>
+              <button type="button" class="speed-btn" data-speed="2" aria-pressed="false">2x</button>
+              <button type="button" class="speed-btn" data-speed="2.5" aria-pressed="false">2.5x</button>
+              <button type="button" class="speed-btn" data-speed="3" aria-pressed="false">3x</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="device-wrap">
+          <div class="device" id="device">
+            <div class="hole" aria-hidden="true"></div>
+            <div class="lcd-bezel">
+              <div class="lcd" role="img" aria-label="العدد الحالي 0" id="lcd">
+                <span class="ghost" id="lcdGhost" aria-hidden="true">88888</span>
+                <span class="count" id="lcdCount" aria-hidden="true">0</span>
+              </div>
+            </div>
+            <div class="device-labels" aria-hidden="true"><span>COUNT</span><span>RESET</span></div>
+            <div class="device-buttons">
+              <button type="button" class="count-btn" id="countBtn" aria-label="عدّ: اضغط لزيادة العدد">
+                <span class="inner" aria-hidden="true"></span>
+              </button>
+              <button type="button" class="reset-btn" id="resetBtn" aria-label="تصفير العدّاد"></button>
+            </div>
+          </div>
+          <p class="hint">اضغط الزرار الكبير للعد، والزرار الصغير للتصفير <span class="kbd">(أو مسافة من الكيبورد)</span></p>
+        </div>
+
+        <div class="status">
+          <p class="remaining" id="remainingText">الباقي 100 من 100</p>
+          <div class="progress-row">
+            <div class="progress-track" role="progressbar" id="progressBar"
+                 aria-label="تقدم الهدف" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+              <div class="progress-fill" id="progressFill"></div>
+            </div>
+            <span class="progress-pct" id="progressPct">0٪</span>
+          </div>
+        </div>
+
+        <div class="actions">
+          <button type="button" class="btn undo" id="undoBtn">تراجع</button>
+          <button type="button" class="btn next" id="nextBtn">
+            <span>إتمام الهدف والذكر التالي</span>
+            <small id="nextName"></small>
+          </button>
+        </div>
+        <p class="message" id="message" aria-live="polite"></p>
+
+        <section aria-labelledby="presetsTitle">
+          <h2 id="presetsTitle">أذكار جاهزة <span class="sub">— لكل ذكر عدّاده المحفوظ</span></h2>
+          <div class="presets" id="presets"></div>
+        </section>
+
+        <section aria-labelledby="goalTitle">
+          <h2 id="goalTitle" class="goal-label" style="margin-bottom:12px;">الهدف</h2>
+          <div class="goal-row" id="goalRow" role="group" aria-label="اختيار الهدف">
+            <button type="button" class="pill" data-goal="none" aria-pressed="false">بدون</button>
+            <button type="button" class="pill" data-goal="33" aria-pressed="false">33</button>
+            <button type="button" class="pill" data-goal="99" aria-pressed="false">99</button>
+            <button type="button" class="pill" data-goal="100" aria-pressed="false">100</button>
+            <button type="button" class="pill" data-goal="1000" aria-pressed="false">1,000</button>
+            <button type="button" class="pill" data-goal="custom" aria-pressed="false">عدد مخصص</button>
+          </div>
+
+          <div class="panel" id="customGoalPanel" hidden>
+            <h3><label for="customGoalInput">عدد مخصص</label></h3>
+            <div class="custom-goal-row">
+              <input id="customGoalInput" type="text" inputmode="numeric" autocomplete="off"
+                     placeholder="اكتب العدد، زي 3000" aria-label="العدد المخصص للهدف" />
+              <button type="button" class="btn-solid" id="customGoalBtn">تحديد</button>
+            </div>
+          </div>
+        </section>
+
+        <section aria-labelledby="dailyTitle">
+          <h2 id="dailyTitle">الأذكار اليومية <span class="sub">— الورد كامل في شريط واحد</span></h2>
+          <div class="daily">
+            <button type="button" class="daily-btn" id="morningBtn" aria-pressed="false">
+              <span class="name">أذكار الصباح</span>
+            </button>
+            <button type="button" class="daily-btn" id="eveningBtn" aria-pressed="false">
+              <span class="name">أذكار المساء</span>
+            </button>
+            <button type="button" class="daily-btn" id="quranBtn" aria-pressed="false">
+              <span class="name">أدعية القرآن</span>
+              <span class="meta">48 دعاء</span>
+            </button>
+            <button type="button" class="daily-btn" id="propheticBtn" aria-pressed="false">
+              <span class="name">أدعية نبوية</span>
+              <span class="meta">101 دعاء</span>
+            </button>
+          </div>
+        </section>
+
+        <section aria-labelledby="customDhikrTitle">
+          <div class="panel" style="margin-top:0;">
+            <h3 id="customDhikrTitle"><label for="customDhikrInput">ذكر مخصص</label></h3>
+            <div class="custom-dhikr-row">
+              <textarea id="customDhikrInput" rows="3" maxlength="2000"
+                        placeholder="اكتب الذكر هنا، أو اختر دعاء من السهم"></textarea>
+              <button type="button" class="dua-arrow" id="duaArrowBtn" aria-expanded="false"
+                      aria-controls="duaPicker" aria-label="اختيار دعاء من كتاب الدعاء حتى صفحة 70">
+                <span aria-hidden="true">▼</span>
+              </button>
+            </div>
+            <div class="dua-picker" id="duaPicker" hidden>
+              <p class="dua-picker-title">أدعية كتاب «الدعاء» حتى صفحة 70 — اختر دعاء تردّده</p>
+              <input id="duaSearchInput" type="search" autocomplete="off"
+                     placeholder="ابحث برقم الدعاء أو كلمة منه" aria-label="البحث في الأدعية" />
+              <p class="dua-picker-status" id="duaPickerStatus" aria-live="polite"></p>
+              <div class="dua-list" id="duaList" aria-label="قائمة الأدعية من 1 إلى 130 بترتيب الكتاب"></div>
+              <p class="dua-picker-empty" id="duaPickerEmpty" hidden>مفيش دعاء مطابق لبحثك.</p>
+            </div>
+            <div class="custom-dhikr-actions">
+              <button type="button" class="btn-solid" id="showDhikrBtn">عرض الذكر</button>
+              <button type="button" class="btn" id="clearDhikrBtn">مسح</button>
+            </div>
+          </div>
+        </section>
+
+        <section aria-labelledby="todayTitle">
+          <h2 id="todayTitle" hidden>حصاد اليوم</h2>
+          <div class="today">
+            <span class="label">إجمالي عدّ اليوم<small>بيتصفّر لوحده مع بداية يوم جديد</small></span>
+            <span class="total" id="todayTotal">0</span>
+          </div>
+          <h2 style="margin-top:20px;">آخر الأذكار</h2>
+          <ul class="recent" id="recentList"></ul>
+          <p class="recent-empty" id="recentEmpty">لسه مفيش عدّ — ابدأ بالزرار الكبير، وهيظهر هنا آخر ما ذكرت.</p>
+        </section>
+      </div>
+
+      <footer>
+        <p>العدد بيتسجل على الجهاز ده ويفضل محفوظ لما ترجع للصفحة.</p>
+        <p>العدّ بين أيديك، ومفيش حاجة بتتبعت من الصفحة دي.</p>
+      </footer>
+    </main>
+
+    <script>
+      (function () {
+        "use strict";
+
+        var PRESETS = [
+          { text: "سبحان الله", goal: 33 },
+          { text: "الحمد لله", goal: 33 },
+          { text: "الله أكبر", goal: 33 },
+          { text: "لا إله إلا الله", goal: 100 },
+          { text: "لا إله إلا الله وحده لا شريك له، له الملك وله الحمد، يحيي ويميت، بيده الخير، وهو على كل شيء قدير",
+            goal: 100, wide: true, label: "لا إله إلا الله وحده لا شريك له…" },
+          { text: "أستغفر الله", goal: 100 },
+          { text: "اللهم صل وسلم على نبينا محمد", goal: 100 }
+        ];
+        var GOAL_PRESETS = [33, 99, 100, 1000];
+        /* أدعية كتاب «الدعاء ويليه العلاج بالرقى» حتى صفحة 70، بترتيب الكتاب:
+           العنصر الأول هو الدعاء 1 والأخير هو الدعاء 130، بنفس النص النظيف
+           الذي تنسخه أزرار «نسخ الدعاء» في نسخة الجوال من الكتاب. */
+        var DUAS = [
+          "بِسْمِ اللَّهِ الرَّحْمَنِ الرَّحِيمِ الْحَمْدُ لِلَّهِ رَبِّ الْعَالَمِينَ الرَّحْمَنِ الرَّحِيمِ مَلِكِ يَوْمِ الدِّينِ إِيَّاكَ نَعْبُدُ وَإِيَّاكَ نَسْتَعِينُ اهْدِنَا الصِّرَاطَ الْمُسْتَقِيمَ صِرَاطَ الَّذِينَ أَنْعَمْتَ عَلَيْهِمْ غَيْرِ الْمَغْضُوبِ عَلَيْهِمْ وَلَا الضَّالِّينَ.",
+          "رَبَّنَا تَقَبَّلْ مِنَّا إِنَّكَ أَنْتَ السَّمِيعُ الْعَلِيمُ.",
+          "وَتُبْ عَلَيْنَا إِنَّكَ أَنْتَ التَّوَّابُ الرَّحِيمُ.",
+          "رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً وَفِي الْآخِرَةِ حَسَنَةً وَقِنَا عَذَابَ النَّارِ.",
+          "سَمِعْنَا وَأَطَعْنَا غُفْرَانَكَ رَبَّنَا وَإِلَيْكَ الْمَصِيرُ.",
+          "رَبَّنَا لَا تُؤَاخِذْنَا إِنْ نَسِينَا أَوْ أَخْطَأْنَا رَبَّنَا وَلَا تَحْمِلْ عَلَيْنَا إِصْرًا كَمَا حَمَلْتَهُ عَلَى الَّذِينَ مِنْ قَبْلِنَا رَبَّنَا وَلَا تُحَمِّلْنَا مَا لَا طَاقَةَ لَنَا بِهِ وَاعْفُ عَنَّا وَاغْفِرْ لَنَا وَارْحَمْنَا أَنْتَ مَوْلَانَا فَانْصُرْنَا عَلَى الْقَوْمِ الْكَافِرِينَ.",
+          "رَبَّنَا لَا تُزِغْ قُلُوبَنَا بَعْدَ إِذْ هَدَيْتَنَا وَهَبْ لَنَا مِنْ لَدُنْكَ رَحْمَةً إِنَّكَ أَنْتَ الْوَهَّابُ.",
+          "رَبَّنَا إِنَّنَا آمَنَّا فَاغْفِرْ لَنَا ذُنُوبَنَا وَقِنَا عَذَابَ النَّارِ.",
+          "رَبِّ هَبْ لِي مِنْ لَدُنْكَ ذُرِّيَّةً طَيِّبَةً إِنَّكَ سَمِيعُ الدُّعَاءِ.",
+          "رَبَّنَا آمَنَّا بِمَا أَنْزَلْتَ وَاتَّبَعْنَا الرَّسُولَ فَاكْتُبْنَا مَعَ الشَّاهِدِينَ.",
+          "رَبَّنَا اغْفِرْ لَنَا ذُنُوبَنَا وَإِسْرَافَنَا فِي أَمْرِنَا وَثَبِّتْ أَقْدَامَنَا وَانصُرْنَا عَلَى الْقَوْمِ الْكَافِرِينَ.",
+          "رَبَّنَا مَا خَلَقْتَ هَذَا بَاطِلًا سُبْحَانَكَ فَقِنَا عَذَابَ النَّارِ رَبَّنَا إِنَّكَ مَن تُدْخِلِ النَّارَ فَقَدْ أَخْزَيْتَهُ وَمَا لِلظَّالِمِينَ مِنْ أَنصَارٍ رَبَّنَا إِنَّنَا سَمِعْنَا مُنَادِيًا يُنَادِي لِلْإِيمَانِ أَنْ آمِنُوا بِرَبِّكُمْ فَآمَنَّا رَبَّنَا فَاغْفِرْ لَنَا ذُنُوبَنَا وَكَفِّرْ عَنَّا سَيِّئَاتِنَا وَتَوَفَّنَا مَعَ الْأَبْرَارِ رَبَّنَا وَآتِنَا مَا وَعَدْتَنَا عَلَى رُسُلِكَ وَلَا تُخْزِنَا يَوْمَ الْقِيَامَةِ إِنَّكَ لَا تُخْلِفُ الْمِيعَادَ.",
+          "رَبَّنَا آمَنَّا فَاكْتُبْنَا مَعَ الشَّاهِدِينَ.",
+          "رَبَّنَا ظَلَمْنَا أَنفُسَنَا وَإِن لَّمْ تَغْفِرْ لَنَا وَتَرْحَمْنَا لَنَكُونَنَّ مِنَ الْخَاسِرِينَ.",
+          "رَبَّنَا لَا تَجْعَلْنَا مَعَ الْقَوْمِ الظَّالِمِينَ.",
+          "اللَّهُمَّ أَنتَ وَلِيُّنَا فَاغْفِرْ لَنَا وَارْحَمْنَا وَأَنتَ خَيْرُ الْغَافِرِينَ وَاكْتُبْ لَنَا فِي هَذِهِ الدُّنْيَا حَسَنَةً وَفِي الْآخِرَةِ.",
+          "حَسْبِيَ اللَّهُ لَا إِلَهَ إِلَّا هُوَ عَلَيْهِ تَوَكَّلْتُ وَهُوَ رَبُّ الْعَرْشِ الْعَظِيمِ.",
+          "رَبَّنَا لَا تَجْعَلْنَا فِتْنَةً لِّلْقَوْمِ الظَّالِمِينَ وَنَجِّنَا بِرَحْمَتِكَ مِنَ الْقَوْمِ الْكَافِرِينَ.",
+          "رَبِّ إِنِّي أَعُوذُ بِكَ أَنْ أَسْأَلَكَ مَا لَيْسَ لِي بِهِ عِلْمٌ وَإِلَّا تَغْفِرْ لِي وَتَرْحَمْنِي أَكُن مِّنَ الْخَاسِرِينَ.",
+          "اللَّهُمَّ يَا فَاطِرَ السَّمَوَاتِ وَالْأَرْضِ أَنتَ وَلِيِّي فِي الدُّنْيَا وَالْآخِرَةِ تَوَفَّنِي مُسْلِمًا وَأَلْحِقْنِي بِالصَّالِحِينَ.",
+          "رَبِّ اجْعَلْ هَذَا الْبَلَدَ آمِنًا وَاجْنُبْنِي وَبَنِيَّ أَن نَّعْبُدَ الْأَصْنَامَ.",
+          "رَبِّ اجْعَلْنِي مُقِيمَ الصَّلَاةِ وَمِن ذُرِّيَّتِي رَبَّنَا وَتَقَبَّلْ دُعَاءِ.",
+          "رَبَّنَا اغْفِرْ لِي وَلِوَالِدَيَّ وَلِلْمُؤْمِنِينَ يَوْمَ يَقُومُ الْحِسَابُ.",
+          "رَبَّنَا آتِنَا مِن لَّدُنكَ رَحْمَةً وَهَيِّئْ لَنَا مِنْ أَمْرِنَا رَشَدًا.",
+          "رَبِّ اشْرَحْ لِي صَدْرِي وَيَسِّرْ لِي أَمْرِي وَاحْلُلْ عُقْدَةً مِّن لِّسَانِي يَفْقَهُوا قَوْلِي.",
+          "رَبِّ زِدْنِي عِلْمًا.",
+          "لَّا إِلَهَ إِلَّا أَنتَ سُبْحَانَكَ إِنِّي كُنتُ مِنَ الظَّالِمِينَ.",
+          "رَبِّ لَا تَذَرْنِي فَرْدًا وَأَنتَ خَيْرُ الْوَارِثِينَ.",
+          "رَبِّ أَعُوذُ بِكَ مِنْ هَمَزَاتِ الشَّيَاطِينِ وَأَعُوذُ بِكَ رَبِّ أَن يَحْضُرُونِ.",
+          "رَبَّنَا آمَنَّا فَاغْفِرْ لَنَا وَارْحَمْنَا وَأَنتَ خَيْرُ الرَّاحِمِينَ.",
+          "رَبِّ اغْفِرْ وَارْحَمْ وَأَنتَ خَيْرُ الرَّاحِمِينَ.",
+          "رَبَّنَا اصْرِفْ عَنَّا عَذَابَ جَهَنَّمَ إِنَّ عَذَابَهَا كَانَ غَرَامًا إِنَّهَا سَاءَتْ مُسْتَقَرًّا وَمُقَامًا.",
+          "رَبَّنَا هَبْ لَنَا مِنْ أَزْوَاجِنَا وَذُرِّيَّاتِنَا قُرَّةَ أَعْيُنٍ وَاجْعَلْنَا لِلْمُتَّقِينَ إِمَامًا.",
+          "رَبِّ هَبْ لِي حُكْمًا وَأَلْحِقْنِي بِالصَّالِحِينَ وَاجْعَل لِّي لِسَانَ صِدْقٍ فِي الْآخِرِينَ وَاجْعَلْنِي مِن وَرَثَةِ جَنَّةِ النَّعِيمِ.",
+          "وَلَا تُخْزِنِي يَوْمَ يُبْعَثُونَ يَوْمَ لَا يَنفَعُ مَالٌ وَلَا بَنُونَ إِلَّا مَنْ أَتَى اللَّهَ بِقَلْبٍ سَلِيمٍ.",
+          "رَبِّ أَوْزِعْنِي أَنْ أَشْكُرَ نِعْمَتَكَ الَّتِي أَنْعَمْتَ عَلَيَّ وَعَلَى وَالِدَيَّ وَأَنْ أَعْمَلَ صَالِحًا تَرْضَاهُ وَأَدْخِلْنِي بِرَحْمَتِكَ فِي عِبَادِكَ الصَّالِحِينَ.",
+          "رَبِّ إِنِّي ظَلَمْتُ نَفْسِي فَاغْفِرْ لِي.",
+          "رَبِّ نَجِّنِي مِنَ الْقَوْمِ الظَّالِمِينَ.",
+          "عَسَى رَبِّي أَن يَهْدِيَنِي سَوَاءَ السَّبِيلِ.",
+          "رَبِّ إِنِّي لِمَا أَنزَلْتَ إِلَيَّ مِنْ خَيْرٍ فَقِيرٌ.",
+          "رَبِّ انصُرْنِي عَلَى الْقَوْمِ الْمُفْسِدِينَ.",
+          "رَبِّ هَبْ لِي مِنَ الصَّالِحِينَ.",
+          "رَبِّ أَوْزِعْنِي أَنْ أَشْكُرَ نِعْمَتَكَ الَّتِي أَنْعَمْتَ عَلَيَّ وَعَلَى وَالِدَيَّ وَأَنْ أَعْمَلَ صَالِحًا تَرْضَاهُ وَأَصْلِحْ لِي فِي ذُرِّيَّتِي إِنِّي تُبْتُ إِلَيْكَ وَإِنِّي مِنَ الْمُسْلِمِينَ.",
+          "رَبَّنَا اغْفِرْ لَنَا وَلِإِخْوَانِنَا الَّذِينَ سَبَقُونَا بِالْإِيمَانِ وَلَا تَجْعَلْ فِي قُلُوبِنَا غِلًّا لِّلَّذِينَ آمَنُوا رَبَّنَا إِنَّكَ رَءُوفٌ رَّحِيمٌ.",
+          "رَبَّنَا عَلَيْكَ تَوَكَّلْنَا وَإِلَيْكَ أَنَبْنَا وَإِلَيْكَ الْمَصِيرُ.",
+          "رَبَّنَا لَا تَجْعَلْنَا فِتْنَةً لِّلَّذِينَ كَفَرُوا وَاغْفِرْ لَنَا رَبَّنَا إِنَّكَ أَنتَ الْعَزِيزُ الْحَكِيمُ.",
+          "رَبِّ اغْفِرْ لِي وَلِوَالِدَيَّ وَلِمَن دَخَلَ بَيْتِيَ مُؤْمِنًا وَلِلْمُؤْمِنِينَ وَالْمُؤْمِنَاتِ.",
+          "رَبَّنَا أَتْمِمْ لَنَا نُورَنَا وَاغْفِرْ لَنَا إِنَّكَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ.",
+          "اللَّهُمَّ اهْدِنِي لِمَا اخْتُلِفَ فِيهِ مِنَ الْحَقِّ بِإِذْنِكَ إِنَّكَ تَهْدِي مَن تَشَاءُ إِلَى صِرَاطٍ مُّسْتَقِيمٍ.",
+          "الله أَتَى الْحِكْمَةَ الَّتِي مَنْ أُوتِيهَا فَقَدْ أُوتِيَ خَيْرًا كَثِيرًا.",
+          "اللَّهُمَّ ثَبِّتْنِي بِالْقَوْلِ الثَّابِتِ فِي الْحَيَاةِ الدُّنْيَا وَفِي الْآخِرَةِ.",
+          "اللَّهُمَّ حَبِّبْ إِلَيْنَا الْإِيمَانَ وَزَيِّنْهُ فِي قُلُوبِنَا، وَكَرِّهْ إِلَيْنَا الْكُفْرَ وَالْفُسُوقَ وَالْعِصْيَانَ، وَاجْعَلْنَا مِنَ الرَّاشِدِينَ.",
+          "اللَّهُمَّ قِنِي شُحَّ نَفْسِي وَاجْعَلْنِي مِنَ الْمُفْلِحِينَ.",
+          "اللَّهُمَّ آتِنَا فِي الدُّنْيَا حَسَنَةً، وَفِي الْآخِرَةِ حَسَنَةً، وَقِنَا عَذَابَ النَّارِ.",
+          "اللَّهُمَّ إِنِّي أَعُوذُ بِكَ مِنْ فِتْنَةِ النَّارِ وَعَذَابِ النَّارِ، وَفِتْنَةِ الْقَبْرِ، وَعَذَابِ الْقَبْرِ، وَشَرِّ فِتْنَةِ الْغِنَى، وَشَرِّ فِتْنَةِ الْفَقْرِ، اللَّهُمَّ إِنِّي أَعُوذُ بِكَ مِنْ شَرِّ فِتْنَةِ الْمَسِيحِ الدَّجَّالِ، اللَّهُمَّ اغْسِلْ قَلْبِي بِمَاءِ الثَّلْجِ وَالْبَرَدِ، وَنَقِّ قَلْبِي مِنَ الْخَطَايَا كَمَا نَقَّيْتَ الثَّوْبَ الْأَبْيَضَ مِنَ الدَّنَسِ، وَبَاعِدْ بَيْنِي وَبَيْنَ خَطَايَايَ كَمَا بَاعَدْتَ بَيْنَ الْمَشْرِقِ وَالْمَغْرِبِ. اللَّهُمَّ إِنِّي أَعُوذُ بِكَ مِنَ الْكَسَلِ وَالْمَأْثَمِ وَالْمَغْرَمِ.",
+          "اللَّهُمَّ إِنِّي أَعُوذُ بِكَ مِنَ الْعَجْزِ وَالْكَسَلِ، وَالْجُبْنِ وَالْهَرَمِ وَالْبُخْلِ، وَأَعُوذُ بِكَ مِنْ عَذَابِ الْقَبْرِ، وَمِنْ فِتْنَةِ الْمَحْيَا وَالْمَمَاتِ.",
+          "اللَّهُمَّ إِنِّي أَعُوذُ بِكَ مِنْ جَهْدِ الْبَلَاءِ، وَدَرَكِ الشَّقَاءِ، وَسُوءِ الْقَضَاءِ، وَشَمَاتَةِ الْأَعْدَاءِ.",
+          "اللَّهُمَّ أَصْلِحْ لِي دِينِيَ الَّذِي هُوَ عِصْمَةُ أَمْرِي، وَأَصْلِحْ لِي دُنْيَايَ الَّتِي فِيهَا مَعَاشِي، وَأَصْلِحْ لِي آخِرَتِي الَّتِي فِيهَا مَعَادِي، وَاجْعَلِ الْحَيَاةَ زِيَادَةً لِي فِي كُلِّ خَيْرٍ، وَاجْعَلِ الْمَوْتَ رَاحَةً لِي مِنْ كُلِّ شَرٍّ.",
+          "اللَّهُمَّ إِنِّي أَسْأَلُكَ الْهُدَى، وَالتُّقَى، وَالْعَفَافَ، وَالْغِنَى.",
+          "اللَّهُمَّ إِنِّي أَعُوذُ بِكَ مِنَ الْعَجْزِ، وَالْكَسَلِ، وَالْجُبْنِ، وَالْبُخْلِ، وَالْهَرَمِ، وَعَذَابِ الْقَبْرِ، اللَّهُمَّ آتِ نَفْسِي تَقْوَاهَا، وَزَكِّهَا أَنْتَ خَيْرُ مَنْ زَكَّاهَا. أَنْتَ وَلِيُّهَا وَمَوْلَاهَا. اللَّهُمَّ إِنِّي أَعُوذُ بِكَ مِنْ عِلْمٍ لَا يَنْفَعُ، وَمِنْ قَلْبٍ لَا يَخْشَعُ، وَمِنْ نَفْسٍ لَا تَشْبَعُ، وَمِنْ دَعْوَةٍ لَا يُسْتَجَابُ لَهَا.",
+          "اللَّهُمَّ اهْدِنِي وَسَدِّدْنِي، اللَّهُمَّ إِنِّي أَسْأَلُكَ الْهُدَى وَالسَّدَادَ.",
+          "اللَّهُمَّ إِنِّي أَعُوذُ بِكَ مِنْ زَوَالِ نِعْمَتِكَ، وَتَحَوُّلِ عَافِيَتِكَ، وَفُجَاءَةِ نِقْمَتِكَ، وَجَمِيعِ سَخَطِكَ.",
+          "اللَّهُمَّ إِنِّي أَعُوذُ بِكَ مِنْ شَرِّ مَا عَمِلْتُ، وَمِنْ شَرِّ مَا لَمْ أَعْمَلْ.",
+          "اللَّهُمَّ أَكْثِرْ مَالِي، وَوَلَدِي، وَبَارِكْ لِي فِيمَا أَعْطَيْتَنِي وَأَطِلْ حَيَاتِي عَلَى طَاعَتِكَ وَأَحْسِنْ عَمَلِي وَاغْفِرْ لِي.",
+          "لَا إِلَهَ إِلَّا اللَّهُ الْعَظِيمُ الْحَلِيمُ، لَا إِلَهَ إِلَّا اللَّهُ رَبُّ الْعَرْشِ الْعَظِيمِ، لَا إِلَهَ إِلَّا اللَّهُ رَبُّ السَّمَوَاتِ، وَرَبُّ الْأَرْضِ، وَرَبُّ الْعَرْشِ الْكَرِيمِ.",
+          "اللَّهُمَّ رَحْمَتَكَ أَرْجُو فَلَا تَكِلْنِي إِلَى نَفْسِي طَرْفَةَ عَيْنٍ، وَأَصْلِحْ لِي شَأْنِي كُلَّهُ، لَا إِلَهَ إِلَّا أَنْتَ.",
+          "لَا إِلَهَ إِلَّا أَنْتَ سُبْحَانَكَ إِنِّي كُنْتُ مِنَ الظَّالِمِينَ.",
+          "اللَّهُمَّ إِنِّي عَبْدُكَ ابْنُ عَبْدِكَ، ابْنُ أَمَتِكَ، نَاصِيَتِي بِيَدِكَ، مَاضٍ فِيَّ حُكْمُكَ، عَدْلٌ فِيَّ قَضَاؤُكَ. أَسْأَلُكَ بِكُلِّ اسْمٍ هُوَ لَكَ سَمَّيْتَ بِهِ نَفْسَكَ، أَوْ أَنْزَلْتَهُ فِي كِتَابِكَ، أَوْ عَلَّمْتَهُ أَحَداً مِنْ خَلْقِكَ، أَوْ اسْتَأْثَرْتَ بِهِ فِي عِلْمِ الْغَيْبِ عِنْدَكَ، أَنْ تَجْعَلَ الْقُرْآنَ رَبِيعَ قَلْبِي، وَنُورَ صَدْرِي، وَجَلَاءَ حُزْنِي، وَذَهَابَ هَمِّي.",
+          "اللَّهُمَّ مُصَرِّفَ الْقُلُوبِ صَرِّفْ قُلُوبَنَا عَلَى طَاعَتِكَ.",
+          "يَا مُقَلِّبَ الْقُلُوبِ ثَبِّتْ قَلْبِي عَلَى دِينِكَ.",
+          "اللَّهُمَّ إِنِّي أَسْأَلُكَ الْعَافِيَةَ فِي الدُّنْيَا وَالْآخِرَةِ.",
+          "اللَّهُمَّ أَحْسِنْ عَاقِبَتَنَا فِي الْأُمُورِ كُلِّهَا، وَأَجِرْنَا مِنْ خِزْيِ الدُّنْيَا وَعَذَابِ الْآخِرَةِ.",
+          "رَبِّ أَعِنِّي وَلَا تُعِنْ عَلَيَّ، وَانْصُرْنِي وَلَا تَنْصُرْ عَلَيَّ، وَامْكُرْ لِي وَلَا تَمْكُرْ عَلَيَّ، وَاهْدِنِي وَيَسِّرِ الْهُدَى إِلَيَّ، وَانْصُرْنِي عَلَى مَنْ بَغَى عَلَيَّ، رَبِّ اجْعَلْنِي لَكَ شَكَّاراً، لَكَ ذَكَّاراً، لَكَ رَهَّاباً، لَكَ مِطْوَاعاً، إِلَيْكَ مُخْبِتاً أَوَّاهاً مُنِيباً، رَبِّ تَقَبَّلْ تَوْبَتِي، وَاغْسِلْ حَوْبَتِي، وَأَجِبْ دَعْوَتِي، وَثَبِّتْ حُجَّتِي، وَاهْدِ قَلْبِي، وَسَدِّدْ لِسَانِي، وَاسْلُلْ سَخِيمَةَ قَلْبِي.",
+          "اللَّهُمَّ إِنَّا نَسْأَلُكَ مِنْ خَيْرِ مَا سَأَلَكَ مِنْهُ نَبِيُّكَ مُحَمَّدٌ ﷺ، وَنَعُوذُ بِكَ مِنْ شَرِّ مَا اسْتَعَاذَ مِنْهُ نَبِيُّكَ مُحَمَّدٌ ﷺ، وَأَنْتَ الْمُسْتَعَانُ، وَعَلَيْكَ الْبَلَاغُ، وَلَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللَّهِ.",
+          "اللَّهُمَّ إِنِّي أَعُوذُ بِكَ مِنْ شَرِّ سَمْعِي، وَمِنْ شَرِّ بَصَرِي، وَمِنْ شَرِّ لِسَانِي، وَمِنْ شَرِّ قَلْبِي، وَمِنْ شَرِّ مَنِيِّي.",
+          "اللَّهُمَّ إِنِّي أَعُوذُ بِكَ مِنَ الْبَرَصِ، وَالْجُنُونِ، وَالْجُذَامِ، وَمِنْ سَيِّئِ الْأَسْقَامِ.",
+          "اللَّهُمَّ إِنِّي أَعُوذُ بِكَ مِنْ مُنْكَرَاتِ الْأَخْلَاقِ، وَالْأَعْمَالِ، وَالْأَهْوَاءِ.",
+          "اللَّهُمَّ إِنَّكَ عَفُوٌّ كَرِيمٌ تُحِبُّ الْعَفْوَ فَاعْفُ عَنِّي.",
+          "اللَّهُمَّ إِنِّي أَسْأَلُكَ فِعْلَ الْخَيْرَاتِ، وَتَرْكَ الْمُنْكَرَاتِ، وَحُبَّ الْمَسَاكِينِ، وَأَنْ تَغْفِرَ لِي، وَتَرْحَمَنِي، وَإِذَا أَرَدْتَ فِتْنَةَ قَوْمٍ فَتَوَفَّنِي غَيْرَ مَفْتُونٍ، وَأَسْأَلُكَ حُبَّكَ، وَحُبَّ مَنْ يُحِبُّكَ، وَحُبَّ عَمَلٍ يُقَرِّبُنِي إِلَى حُبِّكَ.",
+          "اللَّهُمَّ إِنِّي أَسْأَلُكَ مِنَ الْخَيْرِ كُلِّهِ: عَاجِلِهِ وَآجِلِهِ، مَا عَلِمْتُ مِنْهُ وَمَا لَمْ أَعْلَمْ، وَأَعُوذُ بِكَ مِنَ الشَّرِّ كُلِّهِ عَاجِلِهِ وَآجِلِهِ، مَا عَلِمْتُ مِنْهُ وَمَا لَمْ أَعْلَمْ. اللَّهُمَّ إِنِّي أَسْأَلُكَ مِنْ خَيْرِ مَا سَأَلَكَ عَبْدُكَ وَنَبِيُّكَ، وَأَعُوذُ بِكَ مِنْ شَرِّ مَا اسْتَعَاذَ بِكَ مِنْهُ عَبْدُكَ وَنَبِيُّكَ. اللَّهُمَّ إِنِّي أَسْأَلُكَ الْجَنَّةَ، وَمَا قَرَّبَ إِلَيْهَا مِنْ قَوْلٍ أَوْ عَمَلٍ، وَأَعُوذُ بِكَ مِنَ النَّارِ وَمَا قَرَّبَ إِلَيْهَا مِنْ قَوْلٍ أَوْ عَمَلٍ، وَأَسْأَلُكَ أَنْ تَجْعَلَ كُلَّ قَضَاءٍ قَضَيْتَهُ لِي خَيْراً.",
+          "اللَّهُمَّ احْفَظْنِي بِالْإِسْلَامِ قَائِماً، وَاحْفَظْنِي بِالْإِسْلَامِ قَاعِداً، وَاحْفَظْنِي بِالْإِسْلَامِ رَاقِداً، وَلَا تُشْمِتْ بِي عَدُوّاً وَلَا حَاسِداً. اللَّهُمَّ إِنِّي أَسْأَلُكَ مِنْ كُلِّ خَيْرٍ خَزَائِنُهُ بِيَدِكَ، وَأَعُوذُ بِكَ مِنْ كُلِّ شَرِّ خَزَائِنُهُ بِيَدِكَ.",
+          "اللَّهُمَّ اقْسِمْ لَنَا مِنْ خَشْيَتِكَ مَا تَحُولُ بِهِ بَيْنَنَا وَبَيْنَ مَعَاصِيكَ، وَمِنْ طَاعَتِكَ مَا تُبَلِّغُنَا بِهِ جَنَّتَكَ، وَمِنَ الْيَقِينِ مَا تُهَوِّنُ بِهِ عَلَيْنَا مَصَائِبَ الدُّنْيَا، اللَّهُمَّ مَتِّعْنَا بِأَسْمَاعِنَا، وَأَبْصَارِنَا، وَقُوَّاتِنَا مَا أَحْيَيْتَنَا، وَاجْعَلْهُ الْوَارِثَ مِنَّا، وَاجْعَلْ ثَأْرَنَا عَلَى مَنْ ظَلَمَنَا، وَانْصُرْنَا عَلَى مَنْ عَادَانَا، وَلَا تَجْعَلْ مُصِيبَتَنَا فِي دِينِنَا، وَلَا تَجْعَلِ الدُّنْيَا أَكْبَرَ هَمِّنَا، وَلَا مَبْلَغَ عِلْمِنَا، وَلَا تُسَلِّطْ عَلَيْنَا مَنْ لَا يَرْحَمُنَا.",
+          "اللَّهُمَّ إِنِّي أَعُوذُ بِكَ مِنَ الْجُبْنِ، وَأَعُوذُ بِكَ مِنَ الْبُخْلِ، وَأَعُوذُ بِكَ مِنْ أَنْ أُرَدَّ إِلَى أَرْذَلِ الْعُمُرِ، وَأَعُوذُ بِكَ مِنْ فِتْنَةِ الدُّنْيَا وَعَذَابِ الْقَبْرِ.",
+          "اللَّهُمَّ اغْفِرْ لِي خَطِيئَتِي، وَجَهْلِي، وَإِسْرَافِي فِي أَمْرِي، وَمَا أَنْتَ أَعْلَمُ بِهِ مِنِّي، اللَّهُمَّ اغْفِرْ لِي هَزْلِي وَجِدِّي، وَخَطَئِي وَعَمْدِي، وَكُلُّ ذَلِكَ عِنْدِي.",
+          "اللَّهُمَّ إِنِّي ظَلَمْتُ نَفْسِي ظُلْماً كَثِيراً، وَلَا يَغْفِرُ الذُّنُوبَ إِلَّا أَنْتَ. فَاغْفِرْ لِي مَغْفِرَةً مِنْ عِنْدِكَ، وَارْحَمْنِي إِنَّكَ أَنْتَ الْغَفُورُ الرَّحِيمُ.",
+          "اللَّهُمَّ لَكَ أَسْلَمْتُ، وَبِكَ آمَنْتُ، وَعَلَيْكَ تَوَكَّلْتُ، وَإِلَيْكَ أَنَبْتُ وَبِكَ خَاصَمْتُ. اللَّهُمَّ إِنِّي أَعُوذُ بِعِزَّتِكَ لَا إِلَهَ إِلَّا أَنْتَ أَنْ تُضِلَّنِي. أَنْتَ الْحَيُّ الَّذِي لَا يَمُوتُ، وَالْجِنُّ وَالْإِنْسُ يَمُوتُونَ.",
+          "اللَّهُمَّ إِنَّا نَسْأَلُكَ مُوجِبَاتِ رَحْمَتِكَ، وَعَزَائِمَ مَغْفِرَتِكَ، وَالسَّلَامَةَ مِنْ كُلِّ إِثْمٍ، وَالْغَنِيمَةَ مِنْ كُلِّ بِرٍّ، وَالْفَوْزَ بِالْجَنَّةِ، وَالنَّجَاةَ مِنَ النَّارِ.",
+          "اللَّهُمَّ اغْفِرْ لِلْمُؤْمِنِينَ وَالْمُؤْمِنَاتِ.",
+          "اللَّهُمَّ اغْفِرْ لِي ذَنْبِي، وَوَسِّعْ لِي فِي دَارِي، وَبَارِكْ لِي فِي رِزْقِي.",
+          "اللَّهُمَّ إِنِّي أَسْأَلُكَ مِنْ فَضْلِكَ وَرَحْمَتِكَ، فَإِنَّهُ لَا يَمْلِكُهَا إِلَّا أَنْتَ.",
+          "اللَّهُمَّ إِنِّي أَعُوذُ بِكَ مِنَ التَّرَدِّي، وَالْهَدْمِ، وَالْغَرَقِ، وَالْحَرَقِ، وَأَعُوذُ بِكَ أَنْ يَتَخَبَّطَنِي الشَّيْطَانُ عِنْدَ الْمَوْتِ، وَأَعُوذُ بِكَ أَنْ أَمُوتَ فِي سَبِيلِكَ مُدْبِراً، وَأَعُوذُ بِكَ أَنْ أَمُوتَ لَدِيغاً.",
+          "اللَّهُمَّ إِنِّي أَعُوذُ بِكَ مِنَ الْجُوعِ؛ فَإِنَّهُ بِئْسَ الضَّجِيعُ، وَأَعُوذُ بِكَ مِنَ الْخِيَانَةِ، فَإِنَّهَا بِئْسَتِ الْبِطَانَةُ.",
+          "اللَّهُمَّ إِنِّي أَعُوذُ بِكَ مِنَ الْعَجْزِ، وَالْكَسَلِ، وَالْجُبْنِ، وَالْبُخْلِ، وَالْهَرَمِ، وَالْقَسْوَةِ، وَالْغَفْلَةِ، وَالْعَيْلَةِ، وَالذِّلَّةِ، وَالْمَسْكَنَةِ، وَأَعُوذُ بِكَ مِنَ الْفَقْرِ، وَالْكُفْرِ، وَالْفُسُوقِ، وَالشِّقَاقِ، وَالنِّفَاقِ، وَالسُّمْعَةِ، وَالرِّيَاءِ، وَأَعُوذُ بِكَ مِنَ الصَّمَمِ، وَالْبُكْمِ، وَالْجُنُونِ، وَالْجُذَامِ، وَالْبَرَصِ، وَسَيِّئِ الْأَسْقَامِ.",
+          "اللَّهُمَّ إِنِّي أَعُوذُ بِكَ مِنَ الْفَقْرِ، وَالْقِلَّةِ، وَالذِّلَّةِ، وَأَعُوذُ بِكَ مِنْ أَنْ أَظْلِمَ أَوْ أُظْلَمَ.",
+          "اللَّهُمَّ إِنِّي أَعُوذُ بِكَ مِنْ جَارِ السُّوءِ فِي دَارِ الْمُقَامَةِ؛ فَإِنَّ جَارَ الْبَادِيَةِ يَتَحَوَّلُ.",
+          "اللَّهُمَّ إِنِّي أَعُوذُ بِكَ مِنْ قَلْبٍ لَا يَخْشَعُ، وَمِنْ دُعَاءٍ لَا يُسْمَعُ، وَمِنْ نَفْسٍ لَا تَشْبَعُ، وَمِنْ عِلْمٍ لَا يَنْفَعُ. أَعُوذُ بِكَ مِنْ هَؤُلَاءِ الْأَرْبَعِ.",
+          "اللَّهُمَّ إِنِّي أَعُوذُ بِكَ مِنْ يَوْمِ السُّوءِ، وَمِنْ لَيْلَةِ السُّوءِ، وَمِنْ سَاعَةِ السُّوءِ، وَمِنْ صَاحِبِ السُّوءِ، وَمِنْ جَارِ السُّوءِ فِي دَارِ الْمُقَامَةِ.",
+          "اللَّهُمَّ إِنِّي أَسْأَلُكَ الْجَنَّةَ وَأَسْتَجِيرُ بِكَ مِنَ النَّارِ ثَلَاثَ مَرَّاتٍ.",
+          "اللَّهُمَّ فَقِّهْنِي فِي الدِّينِ.",
+          "اللَّهُمَّ إِنِّي أَعُوذُ بِكَ أَنْ أُشْرِكَ بِكَ وَأَنَا أَعْلَمُ، وَأَسْتَغْفِرُكَ لِمَا لَا أَعْلَمُ.",
+          "اللَّهُمَّ انْفَعْنِي بِمَا عَلَّمْتَنِي، وَعَلِّمْنِي مَا يَنْفَعُنِي، وَزِدْنِي عِلْماً.",
+          "اللَّهُمَّ إِنِّي أَسْأَلُكَ عِلْماً نَافِعاً، وَرِزْقاً طَيِّباً، وَعَمَلاً مُتَقَبَّلاً.",
+          "اللَّهُمَّ إِنِّي أَسْأَلُكَ يَا أَللهُ بِأَنَّكَ الْوَاحِدُ الْأَحَدُ، الصَّمَدُ، الَّذِي لَمْ يَلِدْ وَلَمْ يُولَدْ، وَلَمْ يَكُنْ لَهُ كُفُواً أَحَدٌ، أَنْ تَغْفِرَ لِي ذُنُوبِي، إِنَّكَ أَنْتَ الْغَفُورُ الرَّحِيمُ.",
+          "اللَّهُمَّ إِنِّي أَسْأَلُكَ بِأَنَّ لَكَ الْحَمْدَ، لَا إِلَهَ إِلَّا أَنْتَ وَحْدَكَ لَا شَرِيكَ لَكَ الْمَنَّانُ يَا بَدِيعَ السَّمَوَاتِ وَالْأَرْضِ، يَا ذَا الْجَلَالِ وَالْإِكْرَامِ، يَا حَيُّ يَا قَيُّومُ، إِنِّي أَسْأَلُكَ الْجَنَّةَ وَأَعُوذُ بِكَ مِنَ النَّارِ.",
+          "اللَّهُمَّ إِنِّي أَسْأَلُكَ بِأَنِّي أَشْهَدُ أَنَّكَ أَنْتَ اللهُ لَا إِلَهَ إِلَّا أَنْتَ، الْأَحَدُ، الصَّمَدُ، الَّذِي لَمْ يَلِدْ، وَلَمْ يُولَدْ، وَلَمْ يَكُنْ لَهُ كُفُواً أَحَدٌ.",
+          "رَبِّ اغْفِرْ لِي، وَتُبْ عَلَيَّ، إِنَّكَ أَنْتَ التَّوَّابُ الْغَفُورُ.",
+          "اللَّهُمَّ بِعِلْمِكَ الْغَيْبَ، وَقُدْرَتِكَ عَلَى الْخَلْقِ، أَحْيِنِي مَا عَلِمْتَ الْحَيَاةَ خَيْراً لِي، وَتَوَفَّنِي إِذَا عَلِمْتَ الْوَفَاةَ خَيْراً لِي، اللَّهُمَّ إِنِّي أَسْأَلُكَ خَشْيَتَكَ فِي الْغَيْبِ وَالشَّهَادَةِ، وَأَسْأَلُكَ كَلِمَةَ الْحَقِّ فِي الرِّضَا وَالْغَضَبِ، وَأَسْأَلُكَ الْقَصْدَ فِي الْغِنَى وَالْفَقْرِ، وَأَسْأَلُكَ نَعِيماً لَا يَنْفَدُ، وَأَسْأَلُكَ قُرَّةَ عَيْنٍ لَا تَنْقَطِعُ، وَأَسْأَلُكَ الرِّضَا بَعْدَ الْقَضَاءِ، وَأَسْأَلُكَ بَرْدَ الْعَيْشِ بَعْدَ الْمَوْتِ، وَأَسْأَلُكَ لَذَّةَ النَّظَرِ إِلَى وَجْهِكَ، وَالشَّوْقَ إِلَى لِقَائِكَ، فِي غَيْرِ ضَرَّاءَ مُضِرَّةٍ، وَلَا فِتْنَةٍ مُضِلَّةٍ، اللَّهُمَّ زَيِّنَّا بِزِينَةِ الْإِيمَانِ، وَاجْعَلْنَا هُدَاةً مُهْتَدِينَ.",
+          "اللَّهُمَّ ارْزُقْنِي حُبَّكَ، وَحُبَّ مَنْ يَنْفَعُنِي حُبُّهُ عِنْدَكَ، اللَّهُمَّ مَا رَزَقْتَنِي مِمَّا أُحِبُّ فَاجْعَلْهُ قُوَّةً لِي فِيمَا تُحِبُّ، اللَّهُمَّ مَا زَوَيْتَ عَنِّي مِمَّا أُحِبُّ فَاجْعَلْهُ فَرَاغاً لِي فِيمَا تُحِبُّ.",
+          "اللَّهُمَّ طَهِّرْنِي مِنَ الذُّنُوبِ وَالْخَطَايَا، اللَّهُمَّ نَقِّنِي مِنْهَا كَمَا يُنَقَّى الثَّوْبُ الْأَبْيَضُ مِنَ الدَّنَسِ، اللَّهُمَّ طَهِّرْنِي بِالثَّلْجِ وَالْبَرَدِ وَالْمَاءِ الْبَارِدِ.",
+          "اللَّهُمَّ إِنِّي أَعُوذُ بِكَ مِنَ الْبُخْلِ، وَالْجُبْنِ، وَسُوءِ الْعُمْرِ، وَفِتْنَةِ الصَّدْرِ، وَعَذَابِ الْقَبْرِ.",
+          "اللَّهُمَّ رَبَّ جِبْرَائِيلَ، وَمِيكَائِيلَ، وَرَبَّ إِسْرَافِيلَ، أَعُوذُ بِكَ مِنْ حَرِّ النَّارِ وَمِنْ عَذَابِ الْقَبْرِ.",
+          "اللَّهُمَّ أَلْهِمْنِي رُشْدِي، وَأَعِذْنِي مِنْ شَرِّ نَفْسِي.",
+          "اللَّهُمَّ إِنِّي أَسْأَلُكَ عِلْماً نَافِعاً، وَأَعُوذُ بِكَ مِنْ عِلْمٍ لَا يَنْفَعُ.",
+          "اللَّهُمَّ رَبَّ السَّمَوَاتِ السَّبْعِ وَرَبَّ الْأَرْضِ، وَرَبَّ الْعَرْشِ الْعَظِيمِ، رَبَّنَا وَرَبَّ كُلِّ شَيْءٍ، فَالِقَ الْحَبِّ وَالنَّوَى، وَمُنْزِلَ التَّوْرَاةِ وَالْإِنْجِيلِ وَالْفُرْقَانِ، أَعُوذُ بِكَ مِنْ شَرِّ كُلِّ شَيْءٍ أَنْتَ آخِذٌ بِنَاصِيَتِهِ، اللَّهُمَّ أَنْتَ الْأَوَّلُ فَلَيْسَ قَبْلَكَ شَيْءٌ، وَأَنْتَ الْآخِرُ فَلَيْسَ بَعْدَكَ شَيْءٌ، وَأَنْتَ الظَّاهِرُ فَلَيْسَ فَوْقَكَ شَيْءٌ، وَأَنْتَ الْبَاطِنُ فَلَيْسَ دُونَكَ شَيْءٌ، اقْضِ عَنَّا الدَّيْنَ وَأَغْنِنَا مِنَ الْفَقْرِ.",
+          "اللَّهُمَّ أَلِّفْ بَيْنَ قُلُوبِنَا، وَأَصْلِحْ ذَاتَ بَيْنِنَا، وَاهْدِنَا سُبُلَ السَّلَامِ، وَنَجِّنَا مِنَ الظُّلُمَاتِ إِلَى النُّورِ، وَجَنِّبْنَا الْفَوَاحِشَ مَا ظَهَرَ مِنْهَا وَمَا بَطَنَ، وَبَارِكْ لَنَا فِي أَسْمَاعِنَا، وَأَبْصَارِنَا، وَقُلُوبِنَا، وَأَزْوَاجِنَا، وَذُرِّيَّاتِنَا، وَتُبْ عَلَيْنَا إِنَّكَ أَنْتَ التَّوَّابُ الرَّحِيمُ، وَاجْعَلْنَا شَاكِرِينَ لِنِعْمَتِكَ مُثْنِينَ بِهَا عَلَيْكَ قَابِلِينَ لَهَا وَأَتْمِمْهَا عَلَيْنَا.",
+          "اللَّهُمَّ إِنِّي أَسْأَلُكَ خَيْرَ الْمَسْأَلَةِ، وَخَيْرَ الدُّعَاءِ، وَخَيْرَ النَّجَاحِ، وَخَيْرَ الْعَمَلِ، وَخَيْرَ الثَّوَابِ، وَخَيْرَ الْحَيَاةِ، وَخَيْرَ الْمَمَاتِ، وَثَبِّتْنِي، وَثَقِّلْ مَوَازِينِي، وَحَقِّقْ إِيمَانِي، وَارْفَعْ دَرَجَاتِي، وَتَقَبَّلْ صَلَاتِي، وَاغْفِرْ خَطِيئَتِي، وَأَسْأَلُكَ الدَّرَجَاتِ الْعُلَى مِنَ الْجَنَّةِ، اللَّهُمَّ إِنِّي أَسْأَلُكَ فَوَاتِحَ الْخَيْرِ، وَخَوَاتِمَهُ، وَجَوَامِعَهُ، وَأَوَّلَهُ، وَظَاهِرَهُ، وَبَاطِنَهُ، وَالدَّرَجَاتِ الْعُلَى مِنَ الْجَنَّةِ آمِينْ. اللَّهُمَّ إِنِّي أَسْأَلُكَ خَيْرَ مَا آتِي، وَخَيْرَ مَا أَفْعَلُ، وَخَيْرَ مَا أَعْمَلُ، وَخَيْرَ مَا بَطَنَ، وَخَيْرَ مَا ظَهَرَ، وَالدَّرَجَاتِ الْعُلَى مِنَ الْجَنَّةِ آمِينْ. اللَّهُمَّ إِنِّي أَسْأَلُكَ أَنْ تَرْفَعَ ذِكْرِي، وَتَضَعَ وِزْرِي، وَتُصْلِحَ أَمْرِي، وَتُطَهِّرَ قَلْبِي، وَتُحَصِّنَ فَرْجِي، وَتُنَوِّرَ قَلْبِي، وَتَغْفِرَ لِي ذَنْبِي، وَأَسْأَلُكَ الدَّرَجَاتِ الْعُلَى مِنَ الْجَنَّةِ آمِينْ. اللَّهُمَّ إِنِّي أَسْأَلُكَ أَنْ تُبَارِكَ فِي نَفْسِي، وَفِي سَمْعِي، وَفِي بَصَرِي، وَفِي رُوحِي، وَفِي خَلْقِي، وَفِي خُلُقِي، وَفِي أَهْلِي، وَفِي مَحْيَايَ، وَفِي مَمَاتِي، وَفِي عَمَلِي، فَتَقَبَّلْ حَسَنَاتِي، وَأَسْأَلُكَ الدَّرَجَاتِ الْعُلَى مِنَ الْجَنَّةِ آمِينْ.",
+          "اللَّهُمَّ جَنِّبْنِي مُنْكَرَاتِ الْأَخْلَاقِ، وَالْأَهْوَاءِ، وَالْأَعْمَالِ، وَالْأَدْوَاءِ.",
+          "اللَّهُمَّ قَنِّعْنِي بِمَا رَزَقْتَنِي، وَبَارِكْ لِي فِيهِ، وَاخْلُفْ عَلَيَّ كُلَّ غَائِبَةٍ لِي بِخَيْرٍ.",
+          "اللَّهُمَّ حَاسِبْنِي حِسَاباً يَسِيراً.",
+          "اللَّهُمَّ أَعِنَّا عَلَى ذِكْرِكَ، وَشُكْرِكَ، وَحُسْنِ عِبَادَتِكَ.",
+          "اللَّهُمَّ إِنِّي أَسْأَلُكَ إِيمَاناً لَا يَرْتَدُّ، وَنَعِيماً لَا يَنْفَدُ، وَمُرَافَقَةَ مُحَمَّدٍ ﷺ فِي أَعْلَى جَنَّةِ الْخُلْدِ.",
+          "اللَّهُمَّ قِنِي شَرَّ نَفْسِي، وَاعْزِمْ لِي عَلَى أَرْشَدِ أَمْرِي، اللَّهُمَّ اغْفِرْ لِي مَا أَسْرَرْتُ، وَمَا أَعْلَنْتُ، وَمَا أَخْطَأْتُ، وَمَا عَمَدْتُ، وَمَا عَلِمْتُ، وَمَا جَهِلْتُ.",
+          "اللَّهُمَّ إِنِّي أَعُوذُ بِكَ مِنْ غَلَبَةِ الدَّيْنِ، وَغَلَبَةِ الْعَدُوِّ، وَشَمَاتَةِ الْأَعْدَاءِ.",
+          "اللَّهُمَّ اغْفِرْ لِي، وَاهْدِنِي، وَارْزُقْنِي، وَعَافِنِي، أَعُوذُ بِاللَّهِ مِنْ ضِيقِ الْمُقَامِ يَوْمَ الْقِيَامَةِ.",
+          "اللَّهُمَّ مَتِّعْنِي بِسَمْعِي، وَبَصَرِي، وَاجْعَلْهُمَا الْوَارِثَ مِنِّي، وَانْصُرْنِي عَلَى مَنْ يَظْلِمُنِي، وَخُذْ مِنْهُ بِثَأْرِي.",
+          "اللَّهُمَّ إِنِّي أَسْأَلُكَ عِيشَةً نَقِيَّةً، وَمِيتَةً سَوِيَّةً، وَمَرَدّاً غَيْرَ مُخْزٍ وَلَا فَاضِحٍ.",
+          "اللَّهُمَّ لَكَ الْحَمْدُ كُلُّهُ، اللَّهُمَّ لَا قَابِضَ لِمَا بَسَطْتَ، وَلَا بَاسِطَ لِمَا قَبَضْتَ، وَلَا هَادِيَ لِمَنْ أَضْلَلْتَ وَلَا مُضِلَّ لِمَنْ هَدَيْتَ، وَلَا مُعْطِيَ لِمَا مَنَعْتَ وَلَا مَانِعَ لِمَا أَعْطَيْتَ، وَلَا مُقَرِّبَ لِمَا بَاعَدْتَ، وَلَا مُبَاعِدَ لِمَا قَرَّبْتَ، اللَّهُمَّ ابْسُطْ عَلَيْنَا مِنْ بَرَكَاتِكَ وَرَحْمَتِكَ وَفَضْلِكَ وَرِزْقِكَ، اللَّهُمَّ إِنِّي أَسْأَلُكَ النَّعِيمَ الْمُقِيمَ الَّذِي لَا يَحُولُ وَلَا يَزُولُ، اللَّهُمَّ إِنِّي أَسْأَلُكَ النَّعِيمَ يَوْمَ الْعَيْلَةِ، وَالْأَمْنَ يَوْمَ الْخَوْفِ، اللَّهُمَّ إِنِّي عَائِذٌ بِكَ مِنْ شَرِّ مَا أَعْطَيْتَنَا وَشَرِّ مَا مَنَعْتَنَا، اللَّهُمَّ حَبِّبْ إِلَيْنَا الْإِيمَانَ وَزَيِّنْهُ فِي قُلُوبِنَا وَكَرِّهْ إِلَيْنَا الْكُفْرَ وَالْفُسُوقَ وَالْعِصْيَانَ وَاجْعَلْنَا مِنَ الرَّاشِدِينَ، اللَّهُمَّ تَوَفَّنَا مُسْلِمِينَ، وَأَحْيِنَا مُسْلِمِينَ، وَأَلْحِقْنَا بِالصَّالِحِينَ غَيْرَ خَزَايَا وَلَا مَفْتُونِينَ، اللَّهُمَّ قَاتِلِ الْكَفَرَةَ الَّذِينَ يُكَذِّبُونَ رُسُلَكَ وَيَصُدُّونَ عَنْ سَبِيلِكَ، وَاجْعَلْ عَلَيْهِمْ رِجْزَكَ وَعَذَابَكَ، اللَّهُمَّ قَاتِلِ الْكَفَرَةَ الَّذِينَ أُوتُوا الْكِتَابَ؛ إِلَهَ الْحَقِّ آمِينْ.",
+          "اللَّهُمَّ اغْفِرْ لِي، وَارْحَمْنِي، وَاهْدِنِي، وَعَافِنِي، وَارْزُقْنِي. ... وَاجْبُرْنِي وَارْفَعْنِي.",
+          "اللَّهُمَّ زِدْنَا وَلَا تَنْقُصْنَا، وَأَكْرِمْنَا وَلَا تُهِنَّا، وَأَعْطِنَا وَلَا تَحْرِمْنَا، وَآثِرْنَا وَلَا تُؤْثِرْ عَلَيْنَا، وَأَرْضِنَا وَارْضَ عَنَّا.",
+          "اللَّهُمَّ أَحْسَنْتَ خَلْقِي فَأَحْسِنْ"
+        ];
+        /* الأذكار اليومية: أذكار الصباح والمساء النبوية بترتيب «حصن المسلم»،
+           كل ورد نص واحد متصل يمر في الشريط. التكرارات موسّعة حرفيًا داخل
+           النص (ما يقال 3 مرات مكتوب 3 مرات، وهكذا حتى 10)، وما يقال 100 مرة
+           مكتوب مرة واحدة متبوعًا بـ«(مائة مرة)». العناصر مفصولة بـ« • ». */
+        var W_AYAT = "اللَّهُ لَا إِلَهَ إِلَّا هُوَ الْحَيُّ الْقَيُّومُ، لَا تَأْخُذُهُ سِنَةٌ وَلَا نَوْمٌ، لَهُ مَا فِي السَّمَاوَاتِ وَمَا فِي الْأَرْضِ، مَنْ ذَا الَّذِي يَشْفَعُ عِنْدَهُ إِلَّا بِإِذْنِهِ، يَعْلَمُ مَا بَيْنَ أَيْدِيهِمْ وَمَا خَلْفَهُمْ، وَلَا يُحِيطُونَ بِشَيْءٍ مِنْ عِلْمِهِ إِلَّا بِمَا شَاءَ، وَسِعَ كُرْسِيُّهُ السَّمَاوَاتِ وَالْأَرْضَ، وَلَا يَئُودُهُ حِفْظُهُمَا، وَهُوَ الْعَلِيُّ الْعَظِيمُ.";
+        var W_SAYYID = "اللَّهُمَّ أَنْتَ رَبِّي لَا إِلَهَ إِلَّا أَنْتَ، خَلَقْتَنِي وَأَنَا عَبْدُكَ، وَأَنَا عَلَى عَهْدِكَ وَوَعْدِكَ مَا اسْتَطَعْتُ، أَعُوذُ بِكَ مِنْ شَرِّ مَا صَنَعْتُ، أَبُوءُ لَكَ بِنِعْمَتِكَ عَلَيَّ، وَأَبُوءُ بِذَنْبِي، فَاغْفِرْ لِي فَإِنَّهُ لَا يَغْفِرُ الذُّنُوبَ إِلَّا أَنْتَ.";
+        var W_LA_ILAHA = "لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ.";
+        var W_BISMILLAH = "بِسْمِ اللَّهِ الَّذِي لَا يَضُرُّ مَعَ اسْمِهِ شَيْءٌ فِي الْأَرْضِ وَلَا فِي السَّمَاءِ وَهُوَ السَّمِيعُ الْعَلِيمُ.";
+        var W_RADITU = "رَضِيتُ بِاللَّهِ رَبًّا، وَبِالْإِسْلَامِ دِينًا، وَبِمُحَمَّدٍ صَلَّى اللَّهُ عَلَيْهِ وَسَلَّمَ نَبِيًّا.";
+        var W_HASBI = "حَسْبِيَ اللَّهُ لَا إِلَهَ إِلَّا هُوَ عَلَيْهِ تَوَكَّلْتُ وَهُوَ رَبُّ الْعَرْشِ الْعَظِيمِ.";
+        var W_AFINI = "اللَّهُمَّ عَافِنِي فِي بَدَنِي، اللَّهُمَّ عَافِنِي فِي سَمْعِي، اللَّهُمَّ عَافِنِي فِي بَصَرِي، لَا إِلَهَ إِلَّا أَنْتَ، اللَّهُمَّ إِنِّي أَعُوذُ بِكَ مِنَ الْكُفْرِ وَالْفَقْرِ، وَأَعُوذُ بِكَ مِنْ عَذَابِ الْقَبْرِ، لَا إِلَهَ إِلَّا أَنْتَ.";
+        var W_AWUDHU_KALIMAT = "أَعُوذُ بِكَلِمَاتِ اللَّهِ التَّامَّاتِ مِنْ شَرِّ مَا خَلَقَ.";
+        var W_IKHLAS = "قُلْ هُوَ اللَّهُ أَحَدٌ، اللَّهُ الصَّمَدُ، لَمْ يَلِدْ وَلَمْ يُولَدْ، وَلَمْ يَكُنْ لَهُ كُفُوًا أَحَدٌ.";
+        var W_FALAQ = "قُلْ أَعُوذُ بِرَبِّ الْفَلَقِ، مِنْ شَرِّ مَا خَلَقَ، وَمِنْ شَرِّ غَاسِقٍ إِذَا وَقَبَ، وَمِنْ شَرِّ النَّفَّاثَاتِ فِي الْعُقَدِ، وَمِنْ شَرِّ حَاسِدٍ إِذَا حَسَدَ.";
+        var W_NAS = "قُلْ أَعُوذُ بِرَبِّ النَّاسِ، مَلِكِ النَّاسِ، إِلَهِ النَّاسِ، مِنْ شَرِّ الْوَسْوَاسِ الْخَنَّاسِ، الَّذِي يُوَسْوِسُ فِي صُدُورِ النَّاسِ، مِنَ الْجِنَّةِ وَالنَّاسِ.";
+        var W_AFW = "اللَّهُمَّ إِنِّي أَسْأَلُكَ الْعَفْوَ وَالْعَافِيَةَ فِي الدُّنْيَا وَالْآخِرَةِ، اللَّهُمَّ إِنِّي أَسْأَلُكَ الْعَفْوَ وَالْعَافِيَةَ فِي دِينِي وَدُنْيَايَ وَأَهْلِي وَمَالِي، اللَّهُمَّ اسْتُرْ عَوْرَاتِي، وَآمِنْ رَوْعَاتِي، اللَّهُمَّ احْفَظْنِي مِنْ بَيْنِ يَدَيَّ، وَمِنْ خَلْفِي، وَعَنْ يَمِينِي، وَعَنْ شِمَالِي، وَمِنْ فَوْقِي، وَأَعُوذُ بِعَظَمَتِكَ أَنْ أُغْتَالَ مِنْ تَحْتِي.";
+        var W_ALIM = "اللَّهُمَّ عَالِمَ الْغَيْبِ وَالشَّهَادَةِ، فَاطِرَ السَّمَاوَاتِ وَالْأَرْضِ، رَبَّ كُلِّ شَيْءٍ وَمَلِيكَهُ، أَشْهَدُ أَنْ لَا إِلَهَ إِلَّا أَنْتَ، أَعُوذُ بِكَ مِنْ شَرِّ نَفْسِي، وَمِنْ شَرِّ الشَّيْطَانِ وَشِرْكِهِ، وَأَنْ أَقْتَرِفَ عَلَى نَفْسِي سُوءًا أَوْ أَجُرَّهُ إِلَى مُسْلِمٍ.";
+        var W_YA_HAYY = "يَا حَيُّ يَا قَيُّومُ، بِرَحْمَتِكَ أَسْتَغِيثُ، أَصْلِحْ لِي شَأْنِي كُلَّهُ، وَلَا تَكِلْنِي إِلَى نَفْسِي طَرْفَةَ عَيْنٍ.";
+        var W_SUBHAN = "سُبْحَانَ اللَّهِ وَبِحَمْدِهِ.";
+        var W_ASTAGHFIR = "أَسْتَغْفِرُ اللَّهَ وَأَتُوبُ إِلَيْهِ.";
+        var W_SALAT = "اللَّهُمَّ صَلِّ وَسَلِّمْ عَلَى نَبِيِّنَا مُحَمَّدٍ.";
+
+        function buildWird(items) {
+          var parts = [];
+          items.forEach(function (item) {
+            if (item[0] === 100) {
+              parts.push(item[1] + " (مائة مرة)");
+            } else {
+              for (var i = 0; i < item[0]; i++) parts.push(item[1]);
+            }
+          });
+          return parts.join(" • ");
+        }
+
+        var MORNING_TEXT = buildWird([
+          [1, "أَصْبَحْنَا وَأَصْبَحَ الْمُلْكُ لِلَّهِ، وَالْحَمْدُ لِلَّهِ، لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ، رَبِّ أَسْأَلُكَ خَيْرَ مَا فِي هَذَا الْيَوْمِ وَخَيْرَ مَا بَعْدَهُ، وَأَعُوذُ بِكَ مِنْ شَرِّ مَا فِي هَذَا الْيَوْمِ وَشَرِّ مَا بَعْدَهُ، رَبِّ أَعُوذُ بِكَ مِنَ الْكَسَلِ وَسُوءِ الْكِبَرِ، رَبِّ أَعُوذُ بِكَ مِنْ عَذَابٍ فِي النَّارِ وَعَذَابٍ فِي الْقَبْرِ."],
+          [10, W_LA_ILAHA],
+          [1, "اللَّهُمَّ إِنِّي أَسْأَلُكَ عِلْمًا نَافِعًا، وَرِزْقًا طَيِّبًا، وَعَمَلًا مُتَقَبَّلًا."],
+          [1, "أَصْبَحْنَا عَلَى فِطْرَةِ الْإِسْلَامِ، وَعَلَى كَلِمَةِ الْإِخْلَاصِ، وَعَلَى دِينِ نَبِيِّنَا مُحَمَّدٍ صَلَّى اللَّهُ عَلَيْهِ وَسَلَّمَ، وَعَلَى مِلَّةِ أَبِينَا إِبْرَاهِيمَ حَنِيفًا مُسْلِمًا وَمَا كَانَ مِنَ الْمُشْرِكِينَ."],
+          [1, "أَصْبَحْنَا وَأَصْبَحَ الْمُلْكُ لِلَّهِ رَبِّ الْعَالَمِينَ، اللَّهُمَّ إِنِّي أَسْأَلُكَ خَيْرَ هَذَا الْيَوْمِ: فَتْحَهُ وَنَصْرَهُ وَنُورَهُ وَبَرَكَتَهُ وَهُدَاهُ، وَأَعُوذُ بِكَ مِنْ شَرِّ مَا فِيهِ وَشَرِّ مَا بَعْدَهُ."],
+          [1, "اللَّهُمَّ بِكَ أَصْبَحْنَا، وَبِكَ أَمْسَيْنَا، وَبِكَ نَحْيَا، وَبِكَ نَمُوتُ، وَإِلَيْكَ النُّشُورُ."],
+          [3, W_BISMILLAH],
+          [3, W_RADITU],
+          [7, W_HASBI],
+          [3, W_AFINI],
+          [1, "اللَّهُمَّ مَا أَصْبَحَ بِي مِنْ نِعْمَةٍ أَوْ بِأَحَدٍ مِنْ خَلْقِكَ فَمِنْكَ وَحْدَكَ لَا شَرِيكَ لَكَ، فَلَكَ الْحَمْدُ وَلَكَ الشُّكْرُ."],
+          [3, "سُبْحَانَ اللَّهِ وَبِحَمْدِهِ عَدَدَ خَلْقِهِ، وَرِضَا نَفْسِهِ، وَزِنَةَ عَرْشِهِ، وَمِدَادَ كَلِمَاتِهِ."],
+          [1, W_SAYYID],
+          [3, W_AWUDHU_KALIMAT],
+          [1, W_AYAT],
+          [3, W_IKHLAS],
+          [3, W_FALAQ],
+          [3, W_NAS],
+          [4, "اللَّهُمَّ إِنِّي أَصْبَحْتُ أُشْهِدُكَ، وَأُشْهِدُ حَمَلَةَ عَرْشِكَ، وَمَلَائِكَتَكَ، وَجَمِيعَ خَلْقِكَ، أَنَّكَ أَنْتَ اللَّهُ لَا إِلَهَ إِلَّا أَنْتَ وَحْدَكَ لَا شَرِيكَ لَكَ، وَأَنَّ مُحَمَّدًا عَبْدُكَ وَرَسُولُكَ."],
+          [1, W_AFW],
+          [1, W_ALIM],
+          [1, W_YA_HAYY],
+          [100, W_SUBHAN],
+          [100, W_LA_ILAHA],
+          [100, W_ASTAGHFIR],
+          [1, "الْحَمْدُ لِلَّهِ وَحْدَهُ، وَالصَّلَاةُ وَالسَّلَامُ عَلَى مَنْ لَا نَبِيَّ بَعْدَهُ."],
+          [10, W_SALAT]
+        ]);
+
+        var EVENING_TEXT = buildWird([
+          [1, W_AYAT],
+          [1, "أَمْسَيْنَا وَأَمْسَى الْمُلْكُ لِلَّهِ رَبِّ الْعَالَمِينَ، اللَّهُمَّ إِنِّي أَسْأَلُكَ خَيْرَ هَذِهِ اللَّيْلَةِ: فَتْحَهَا وَنَصْرَهَا وَنُورَهَا وَبَرَكَتَهَا وَهُدَاهَا، وَأَعُوذُ بِكَ مِنْ شَرِّ مَا فِيهَا وَشَرِّ مَا بَعْدَهَا."],
+          [1, "أَمْسَيْنَا عَلَى فِطْرَةِ الْإِسْلَامِ، وَعَلَى كَلِمَةِ الْإِخْلَاصِ، وَعَلَى دِينِ نَبِيِّنَا مُحَمَّدٍ صَلَّى اللَّهُ عَلَيْهِ وَسَلَّمَ، وَعَلَى مِلَّةِ أَبِينَا إِبْرَاهِيمَ حَنِيفًا مُسْلِمًا وَمَا كَانَ مِنَ الْمُشْرِكِينَ."],
+          [1, "اللَّهُمَّ بِكَ أَمْسَيْنَا، وَبِكَ أَصْبَحْنَا، وَبِكَ نَحْيَا، وَبِكَ نَمُوتُ، وَإِلَيْكَ الْمَصِيرُ."],
+          [1, "أَمْسَيْنَا وَأَمْسَى الْمُلْكُ لِلَّهِ، وَالْحَمْدُ لِلَّهِ، لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ، وَلَهُ الْحَمْدُ، وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ، رَبِّ أَسْأَلُكَ خَيْرَ مَا فِي هَذِهِ اللَّيْلَةِ وَخَيْرَ مَا بَعْدَهَا، وَأَعُوذُ بِكَ مِنْ شَرِّ مَا فِي هَذِهِ اللَّيْلَةِ وَشَرِّ مَا بَعْدَهَا، رَبِّ أَعُوذُ بِكَ مِنَ الْكَسَلِ وَسُوءِ الْكِبَرِ، رَبِّ أَعُوذُ بِكَ مِنْ عَذَابٍ فِي النَّارِ وَعَذَابٍ فِي الْقَبْرِ."],
+          [1, W_SAYYID],
+          [1, "اللَّهُمَّ مَا أَمْسَى بِي مِنْ نِعْمَةٍ أَوْ بِأَحَدٍ مِنْ خَلْقِكَ فَمِنْكَ وَحْدَكَ لَا شَرِيكَ لَكَ، فَلَكَ الْحَمْدُ وَلَكَ الشُّكْرُ."],
+          [3, W_BISMILLAH],
+          [3, W_RADITU],
+          [3, W_AWUDHU_KALIMAT],
+          [3, W_AFINI],
+          [7, W_HASBI],
+          [1, W_AFW],
+          [1, W_ALIM],
+          [4, "اللَّهُمَّ إِنِّي أَمْسَيْتُ أُشْهِدُكَ، وَأُشْهِدُ حَمَلَةَ عَرْشِكَ، وَمَلَائِكَتَكَ، وَجَمِيعَ خَلْقِكَ، أَنَّكَ أَنْتَ اللَّهُ لَا إِلَهَ إِلَّا أَنْتَ وَحْدَكَ لَا شَرِيكَ لَكَ، وَأَنَّ مُحَمَّدًا عَبْدُكَ وَرَسُولُكَ."],
+          [1, W_YA_HAYY],
+          [3, W_IKHLAS],
+          [3, W_FALAQ],
+          [3, W_NAS],
+          [100, W_SUBHAN],
+          [100, W_ASTAGHFIR],
+          [10, W_SALAT],
+          [7, "اللَّهُمَّ أَجِرْنِي مِنَ النَّارِ."]
+        ]);
+
+        /* أدعية القرآن (48 دعاء) من كتاب «الدعاء من الكتاب والسنة» ص19-32:
+           نص الدعاء وبجانبه [السورة: الآية] مختصرًا فقط، والكل في شريط واحد
+           زي أذكار الصباح والمساء. */
+        var QURAN_TEXT = [
+          "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ ﴿١﴾ الْحَمْدُ لِلَّهِ رَبِّ الْعَالَمِينَ ﴿٢﴾ الرَّحْمَٰنِ الرَّحِيمِ ﴿٣﴾ مَالِكِ يَوْمِ الدِّينِ ﴿٤﴾ إِيَّاكَ نَعْبُدُ وَإِيَّاكَ نَسْتَعِينُ ﴿٥﴾ اهْدِنَا الصِّرَاطَ الْمُسْتَقِيمَ ﴿٦﴾ صِرَاطَ الَّذِينَ أَنْعَمْتَ عَلَيْهِمْ غَيْرِ الْمَغْضُوبِ عَلَيْهِمْ وَلَا الضَّالِّينَ [الفاتحة: 1-7]",
+          "رَبَّنَا تَقَبَّلْ مِنَّا ۖ إِنَّكَ أَنتَ السَّمِيعُ الْعَلِيمُ [البقرة: 127]",
+          "وَتُبْ عَلَيْنَا ۖ إِنَّكَ أَنتَ التَّوَّابُ الرَّحِيمُ [البقرة: 128]",
+          "رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً وَفِي الْآخِرَةِ حَسَنَةً وَقِنَا عَذَابَ النَّارِ [البقرة: 201]",
+          "سَمِعْنَا وَأَطَعْنَا ۖ غُفْرَانَكَ رَبَّنَا وَإِلَيْكَ الْمَصِيرُ [البقرة: 285]",
+          "رَبَّنَا لَا تُؤَاخِذْنَا إِن نَّسِينَا أَوْ أَخْطَأْنَا ۚ رَبَّنَا وَلَا تَحْمِلْ عَلَيْنَا إِصْرًا كَمَا حَمَلْتَهُ عَلَى الَّذِينَ مِن قَبْلِنَا ۚ رَبَّنَا وَلَا تُحَمِّلْنَا مَا لَا طَاقَةَ لَنَا بِهِ ۖ وَاعْفُ عَنَّا وَاغْفِرْ لَنَا وَارْحَمْنَا ۚ أَنتَ مَوْلَانَا فَانصُرْنَا عَلَى الْقَوْمِ الْكَافِرِينَ [البقرة: 286]",
+          "رَبَّنَا لَا تُزِغْ قُلُوبَنَا بَعْدَ إِذْ هَدَيْتَنَا وَهَبْ لَنَا مِن لَّدُنكَ رَحْمَةً ۚ إِنَّكَ أَنتَ الْوَهَّابُ [آل عمران: 8]",
+          "رَبَّنَا إِنَّنَا آمَنَّا فَاغْفِرْ لَنَا ذُنُوبَنَا وَقِنَا عَذَابَ النَّارِ [آل عمران: 16]",
+          "رَبِّ هَبْ لِي مِن لَّدُنكَ ذُرِّيَّةً طَيِّبَةً ۖ إِنَّكَ سَمِيعُ الدُّعَاءِ ﴿٣٨﴾ فَنَادَتْهُ [آل عمران: 38]",
+          "رَبَّنَا آمَنَّا بِمَا أَنزَلْتَ وَاتَّبَعْنَا الرَّسُولَ فَاكْتُبْنَا مَعَ الشَّاهِدِينَ [آل عمران: 53]",
+          "رَبَّنَا اغْفِرْ لَنَا ذُنُوبَنَا وَإِسْرَافَنَا فِي أَمْرِنَا وَثَبِّتْ أَقْدَامَنَا وَانصُرْنَا عَلَى الْقَوْمِ الْكَافِرِينَ [آل عمران: 147]",
+          "رَبَّنَا مَا خَلَقْتَ هَٰذَا بَاطِلًا سُبْحَانَكَ فَقِنَا عَذَابَ النَّارِ ﴿١٩١﴾ رَبَّنَا إِنَّكَ مَن تُدْخِلِ النَّارَ فَقَدْ أَخْزَيْتَهُ ۖ وَمَا لِلظَّالِمِينَ مِنْ أَنصَارٍ ﴿١٩٢﴾ رَبَّنَا إِنَّنَا سَمِعْنَا مُنَادِيًا يُنَادِي لِلْإِيمَانِ أَنْ آمِنُوا بِرَبِّكُمْ فَآمَنَّا ۚ رَبَّنَا فَاغْفِرْ لَنَا ذُنُوبَنَا وَكَفِّرْ عَنَّا سَيِّئَاتِنَا وَتَوَفَّنَا مَعَ الْأَبْرَارِ ﴿١٩٣﴾ رَبَّنَا وَآتِنَا مَا وَعَدتَّنَا عَلَىٰ رُسُلِكَ وَلَا تُخْزِنَا يَوْمَ الْقِيَامَةِ ۗ إِنَّكَ لَا تُخْلِفُ الْمِيعَادَ [آل عمران: 191-194]",
+          "رَبَّنَا آمَنَّا فَاكْتُبْنَا مَعَ الشَّاهِدِينَ [المائدة: 83]",
+          "رَبَّنَا ظَلَمْنَا أَنفُسَنَا وَإِن لَّمْ تَغْفِرْ لَنَا وَتَرْحَمْنَا لَنَكُونَنَّ مِنَ الْخَاسِرِينَ [الأعراف: 23]",
+          "رَبَّنَا لَا تَجْعَلْنَا مَعَ الْقَوْمِ الظَّالِمِينَ [الأعراف: 47]",
+          "اللهم أَنْتَ وَلِيُّنَا فَاغْفِرْ لَنَا وَارْحَمْنَا ۖ وَأَنتَ خَيْرُ الْغَافِرِينَ ﴿١٥٥﴾ وَاكْتُبْ لَنَا فِي هَٰذِهِ الدُّنْيَا حَسَنَةً وَفِي الْآخِرَةِ [الأعراف: 155-156]",
+          "حَسْبِيَ اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ ۖ عَلَيْهِ تَوَكَّلْتُ ۖ وَهُوَ رَبُّ الْعَرْشِ الْعَظِيمِ [التوبة: 129]",
+          "رَبَّنَا لَا تَجْعَلْنَا فِتْنَةً لِّلْقَوْمِ الظَّالِمِينَ ﴿٨٥﴾ وَنَجِّنَا بِرَحْمَتِكَ مِنَ الْقَوْمِ الْكَافِرِينَ [يونس: 85-86]",
+          "رَبِّ إِنِّي أَعُوذُ بِكَ أَنْ أَسْأَلَكَ مَا لَيْسَ لِي بِهِ عِلْمٌ ۖ وَإِلَّا تَغْفِرْ لِي وَتَرْحَمْنِي أَكُن مِّنَ الْخَاسِرِينَ [هود: 47]",
+          "اللهم يا فَاطِرَ السَّمَاوَاتِ وَالْأَرْضِ أَنتَ وَلِيِّي فِي الدُّنْيَا وَالْآخِرَةِ ۖ تَوَفَّنِي مُسْلِمًا وَأَلْحِقْنِي بِالصَّالِحِينَ [يوسف: 101]",
+          "رَبِّ اجْعَلْ هَٰذَا الْبَلَدَ آمِنًا وَاجْنُبْنِي وَبَنِيَّ أَن نَّعْبُدَ الْأَصْنَامَ [إبراهيم: 35]",
+          "رَبِّ اجْعَلْنِي مُقِيمَ الصَّلَاةِ وَمِن ذُرِّيَّتِي ۚ رَبَّنَا وَتَقَبَّلْ دُعَاءِ [إبراهيم: 40]",
+          "رَبَّنَا اغْفِرْ لِي وَلِوَالِدَيَّ وَلِلْمُؤْمِنِينَ يَوْمَ يَقُومُ الْحِسَابُ [إبراهيم: 41]",
+          "رَبَّنَا آتِنَا مِن لَّدُنكَ رَحْمَةً وَهَيِّئْ لَنَا مِنْ أَمْرِنَا رَشَدًا [الكهف: 10]",
+          "رَبِّ اشْرَحْ لِي صَدْرِي ﴿٢٥﴾ وَيَسِّرْ لِي أَمْرِي ﴿٢٦﴾ وَاحْلُلْ عُقْدَةً مِّن لِّسَانِي ﴿٢٧﴾ يَفْقَهُوا قَوْلِي [طه: 25-28]",
+          "رَّبِّ زِدْنِي عِلْمًا [طه: 114]",
+          "لَّا إِلَٰهَ إِلَّا أَنتَ سُبْحَانَكَ ۖ إِنِّي كُنتُ مِنَ الظَّالِمِينَ [الأنبياء: 87]",
+          "رَبِّ لَا تَذَرْنِي فَرْدًا وَأَنتَ خَيْرُ الْوَارِثِينَ [الأنبياء: 89]",
+          "رَّبِّ أَعُوذُ بِكَ مِنْ هَمَزَاتِ الشَّيَاطِينِ ﴿٩٧﴾ وَأَعُوذُ بِكَ رَبِّ أَن يَحْضُرُونِ [المؤمنون: 97-98]",
+          "رَبَّنَا آمَنَّا فَاغْفِرْ لَنَا وَارْحَمْنَا وَأَنتَ خَيْرُ الرَّاحِمِينَ [المؤمنون: 109]",
+          "رَّبِّ اغْفِرْ وَارْحَمْ وَأَنتَ خَيْرُ الرَّاحِمِينَ [المؤمنون: 118]",
+          "رَبَّنَا اصْرِفْ عَنَّا عَذَابَ جَهَنَّمَ ۖ إِنَّ عَذَابَهَا كَانَ غَرَامًا ﴿٦٥﴾ إِنَّهَا سَاءَتْ مُسْتَقَرًّا وَمُقَامًا [الفرقان: 65-66]",
+          "رَبَّنَا هَبْ لَنَا مِنْ أَزْوَاجِنَا وَذُرِّيَّاتِنَا قُرَّةَ أَعْيُنٍ وَاجْعَلْنَا لِلْمُتَّقِينَ إِمَامًا [الفرقان: 74]",
+          "رَبِّ هَبْ لِي حُكْمًا وَأَلْحِقْنِي بِالصَّالِحِينَ ﴿٨٣﴾ وَاجْعَل لِّي لِسَانَ صِدْقٍ فِي الْآخِرِينَ ﴿٨٤﴾ وَاجْعَلْنِي مِن وَرَثَةِ جَنَّةِ النَّعِيمِ [الشعراء: 83-85]",
+          "وَلَا تُخْزِنِي يَوْمَ يُبْعَثُونَ ﴿٨٧﴾ يَوْمَ لَا يَنفَعُ مَالٌ وَلَا بَنُونَ ﴿٨٨﴾ إِلَّا مَنْ أَتَى اللَّهَ بِقَلْبٍ سَلِيمٍ [الشعراء: 87-89]",
+          "رَبِّ أَوْزِعْنِي أَنْ أَشْكُرَ نِعْمَتَكَ الَّتِي أَنْعَمْتَ عَلَيَّ وَعَلَىٰ وَالِدَيَّ وَأَنْ أَعْمَلَ صَالِحًا تَرْضَاهُ وَأَدْخِلْنِي بِرَحْمَتِكَ فِي عِبَادِكَ الصَّالِحِينَ [النمل: 19]",
+          "رَبِّ إِنِّي ظَلَمْتُ نَفْسِي فَاغْفِرْ لِي [القصص: 16]",
+          "رَبِّ نَجِّنِي مِنَ الْقَوْمِ الظَّالِمِينَ [القصص: 21]",
+          "عَسَىٰ رَبِّي أَن يَهْدِيَنِي سَوَاءَ السَّبِيلِ [القصص: 22]",
+          "رَبِّ إِنِّي لِمَا أَنزَلْتَ إِلَيَّ مِنْ خَيْرٍ فَقِيرٌ [القصص: 24]",
+          "رَبِّ انصُرْنِي عَلَى الْقَوْمِ الْمُفْسِدِينَ [العنكبوت: 30]",
+          "رَبِّ هَبْ لِي مِنَ الصَّالِحِينَ [الصافات: 100]",
+          "رَبِّ أَوْزِعْنِي أَنْ أَشْكُرَ نِعْمَتَكَ الَّتِي أَنْعَمْتَ عَلَيَّ وَعَلَىٰ وَالِدَيَّ وَأَنْ أَعْمَلَ صَالِحًا تَرْضَاهُ وَأَصْلِحْ لِي فِي ذُرِّيَّتِي ۖ إِنِّي تُبْتُ إِلَيْكَ وَإِنِّي مِنَ الْمُسْلِمِينَ [الأحقاف: 15]",
+          "رَبَّنَا اغْفِرْ لَنَا وَلِإِخْوَانِنَا الَّذِينَ سَبَقُونَا بِالْإِيمَانِ وَلَا تَجْعَلْ فِي قُلُوبِنَا غِلًّا لِّلَّذِينَ آمَنُوا رَبَّنَا إِنَّكَ رَءُوفٌ رَّحِيمٌ [الحشر: 10]",
+          "رَبَّنَا عَلَيْكَ تَوَكَّلْنَا وَإِلَيْكَ أَنَبْنَا وَإِلَيْكَ الْمَصِيرُ [الممتحنة: 4]",
+          "رَبَّنَا لَا تَجْعَلْنَا فِتْنَةً لِّلَّذِينَ كَفَرُوا وَاغْفِرْ لَنَا رَبَّنَا ۖ إِنَّكَ أَنتَ الْعَزِيزُ الْحَكِيمُ [الممتحنة: 5]",
+          "رَبَّنَا أَتْمِمْ لَنَا نُورَنَا وَاغْفِرْ لَنَا ۖ إِنَّكَ عَلَىٰ كُلِّ شَيْءٍ قَدِيرٌ [التحريم: 8]",
+          "رَّبِّ اغْفِرْ لِي وَلِوَالِدَيَّ وَلِمَن دَخَلَ بَيْتِيَ مُؤْمِنًا وَلِلْمُؤْمِنِينَ وَالْمُؤْمِنَاتِ ۖ وَلَا تَزِدِ الظَّالِمِينَ إِلَّا تَبَارًا [نوح: 28]"
+        ].join(" • ");
+
+        /* الأدعية النبوية (101 دعاء، 49-149) من نفس الكتاب ص33-102:
+           نص الدعاء فقط، من غير تخريج، والكل في شريط واحد. */
+        var PROPHETIC_TEXT = [
+          "اللهم اهدني لما اختلف فيه من الحق بإذنك، إنك تهدي من تشاء إلى صراط مستقيم",
+          "اللهم آتني الحكمة التي منْ أُوتيها فقد أوتي خيراً كثيراً",
+          "اللهم ثبِّتني بالقول الثابت في الحياة الدنيا وفي الآخرة",
+          "اللهم حبِّب إلينا الإيمان وزيِّنه في قلوبنا، وكَرِّهْ إلينا الكفر والفسوق والعصيان، واجعلنا من الراشدين",
+          "اللهم قِنِي شُحَّ نفسي واجعلني من المفلحين",
+          "اللهم آتنا في الدنيا حسنةً وفي الآخرة حسنةً وقنا عذاب النار",
+          "اللهمَّ إنِّي أعوذ بك من فتنة النَّار وعذاب النار، وفتنة القبر وعذاب القبر، وشرِّ فتنةِ الغِنَى، وشرِّ فتنةِ الفَقْرِ، اللهمَّ إني أعوذ بك من شرِّ فتنة المسيح الدجال، اللهمَّ اغسِل قَلْبِي بماء الثَّلج والبرد، ونقِّ قلبي من الخطايا كما نقَّيت الثَّوب الأبيض من الدَّنَس، وباعِدْ بيني وبينَ خطايايَ كما باعَدْتَ بين المشرق والمغرب، اللهم إنِّي أعوذ بك من الكسل والمأثمِ والمغْرَم",
+          "اللهم إني أعوذ بك من العجز والكسل والجبن والهرم والبخل، وأعوذ بك من عذاب القبر، ومن فتنة المحيا والممات",
+          "اللهم إني أعوذ بك من جهد البلاء، ودرك الشقاء، وسوء القضاء، وشماتة الأعداء",
+          "اللهم أصلح لي ديني الذي هو عصمة أمري، وأصلح لي دنياي التي فيها معاشي، وأصلح لي آخرتي التي فيها معادي، واجعل الحياة زيادة لي في كل خير، واجعل الموت راحة لي من كل شر",
+          "اللهم إني أسألك الهدى والتقى والعفاف والغنى",
+          "اللهم إني أعوذ بك من العجز والكسل والجبن والبخل والهرم وعذاب القبر، اللهم آت نفسي تقواها، وزكِّها أنت خير من زكَّاها، أنتَ وليُّها ومولاها، اللهم إني أعوذ بك من علمٍ لا ينفع، ومن قلبٍ لا يخشع، ومن نفسٍ لا تشبع، ومن دعوة لا يُستجاب لها",
+          "اللهم اهدني وسدِّدني، اللهمّ إني أسألك الهدى والسَّداد",
+          "اللهم إني أعوذ بك من زوال نعمتك، وتحوُّلِ عافيتك، وفُجاءة نقمتك، وجميع سخطِك",
+          "اللهم إنِّي أعوذ بك من شرِّ ما عمِلْتُ، ومن شرِّ ما لم أعمل",
+          "اللهم أكثرْ مالي وولدي، وبارِكْ لي فيما أعطيتني، [وأطِلْ حياتي على طاعتك، وأحْسِن عمَلِي]، واغفر لي",
+          "لا إله إلاَّ الله العظيم الحليم، لا إله إلاَّ الله رب العرش العظيم، لا إله إلاَّ الله ربُّ السماوات ورب الأرض وربُّ العرش الكريم",
+          "اللهم رحمتك أرجو، فلا تكلني إلى نفسي طرفة عين، وأصلح لي شأني كله، لا إله إلاَّ أنت",
+          "لا إله إلاَّ أنتَ سبحانك إنِّي كنتُ من الظالمين",
+          "اللهم إني عبدُك ابن عبدِك ابنُ أمتك، ناصيتي بيدك، ماضٍ فيَّ حُكمك، عدلٌ فيَّ قضاؤك، أسألك بكلِّ اسم هو لك سمَّيتَ به نفسك، أو أنزلته في كتابك، أو علَّمته أحداً من خلقك، أو استأثرت به في علم الغيب عندك، أن تجعل القرآن ربيع قلبي، ونور صدري، وجلاءَ حُزني، وذهاب همِّي",
+          "اللهمَّ مُصرِّف القُلوبِ صَرِّف قلوبنا على طاعتك",
+          "يا مقلِّب القُلوب ثبِّتْ قلبي على دينك",
+          "اللهم إني أسألك [اليقين] [والعفو، و] العافية في الدنيا والآخرة",
+          "اللهم أحسن عاقبتنا في الأمور كلِّها، وأجرْنا من خزي الدنيا وعذاب الآخرة",
+          "ربِّ أعِنِّي ولا تُعن عليَّ، وانصرني ولا تنصُر عليَّ، وامكُر لي ولا تمكُر عليَّ، واهدِني ويسِّر الهدى إليَّ، وانصُرني على من بغى عليَّ، رب اجعلني لك شكَّاراً، لك ذكَّاراً، لك رهَّاباً، لك مِطواعاً، إليك مُخبتاً أوَّاهاً مُنيباً، ربِّ تقبَّل توبتي، واغسِل حوبتي، وأجِب دعوتي، وثبِّت حُجَّتي، واهد قلبي، وسدِّد لساني، واسلُل سخيمة قلبي",
+          "اللهم إنا نسألك من خير ما سألك منه نبيُّك محمَّد ﷺ، ونعوذ بك من شرِّ ما استعاذ منه نبيُّك محمَّد ﷺ، وأنت المستعان، وعليك البلاغ، ولا حول ولا قوَّة إلاَّ بالله",
+          "اللهم إني أعوذ بك من شرِّ سمعي، ومِن شرِّ بصري، ومِن شرِّ لساني، ومن شرِّ قلبي، ومن شر مَنِيِّي",
+          "اللهم إني أعوذ بك من البرص والجنون والجُذام، ومن سيِّئ الأسقام",
+          "اللهم إني أعوذ بك من منكرات الأخلاق والأعمال والأهواء",
+          "اللهم إنك عفوٌّ كريم تحبُّ العفو فاعف عني",
+          "اللهم إني أسألك فعل الخيرات، وترك المنكرات، وحبَّ المساكين، وأن تغفِرَ لي وترحمني، وإذا أردتَ فتنةَ قومٍ فتوفَّني غير مفتون، وأسألك حبَّك، وحبَّ من يُحبُّك، وحبَّ عملٍ يُقرِّبُني إلى حبِّك",
+          "اللهم إني أسألك من الخير كلَّه: عاجله وآجله، ما علمتُ منه وما لم أعلم. اللهم إني أسألك من خير ما سألكَ عبدُك ونبيُّك، وأعوذ بك من شرٍّ [ما استعاذ بك] [منه] عبدُك ونبيُّك. اللهم إني أسألك الجنة وما قرَّب إليها من قولٍ أو عمل، وأعوذ بك من النار وما قرَّب إليها من قولٍ أو عمل، وأسألك أن تجعل كل قضاء قضيتَه لي خيرًا",
+          "اللهم احفظني بالإسلام قائمًا، واحفظني بالإسلام قاعدًا، واحفظني بالإسلام راقدًا، ولا تُشمِتْ بي عدوًّا ولا حاسدًا. اللهم إني أسألك من كلِّ خيرٍ خزائنه بيدك، وأعوذ بك من كلِّ شرٍّ خزائنه بيدك",
+          "اللهم اقسم لنا من خشيتك ما تحول به بيننا وبين معاصيك، ومِن طاعتك ما تُبلِّغُنا به جنتك، ومن اليقين ما تهوِّن به علينا مصائب الدنيا، اللهم متِّعنا بأسماعنا وأبصارنا وقوَّاتنا ما أحيَيْتَنا، واجعله الوارث منا، واجعل ثأرنا على من ظلمنا، وانصرنا على من عادانا، ولا تجعل مصيبتنا في ديننا، ولا تجعل الدنيا أكبرَ همِّنا، ولا مبلغ علمنا، ولا تسلِّط علينا من لا يرحمُنا",
+          "اللهم إني أعوذ بك من الجُبن، وأعوذ بك من البخل، وأعوذ بك من أن أُرَدَّ إلى أرذل العُمُر، وأعوذ بك من فِتنة الدنيا وعذاب القبر",
+          "اللهم اغفر لي خطيئتي وجهلي، وإسرافي في أمري، وما أنت أعلم به مني. اللهم اغفر لي هزلي وجِدِّي، وخطئي وعمدي، وكلُّ ذلك عندي",
+          "اللهمَّ إنِّي ظلمتُ نفسي ظلمًا كثيرًا، ولا يغفر الذُّنوب إلاَّ أنت، فاغفر لي مغفرة من عندك، وارحمني إنك أنت الغفور الرحيم",
+          "اللهمَّ لك أسلمتُ، وبك آمنتُ، وعليك توكَّلتُ، وإليك أنبتُ، وبك خاصمتُ. اللهم إني أعوذ بعزَّتك لا إله إلاَّ أنت أن تُضِلَّني، أنت الحي الذي لا يموت، والجن والإنس يموتون",
+          "اللهم إنا نسألك مُوجِبات رحمتك، وعزائم مغفرتك، والسلامة من كلِّ إثم، والغنيمة من كلِّ بِرٍّ، والفوز بالجنَّة، والنجاة من النار",
+          "اللهم اغفر للمؤمنين والمؤمنات",
+          "اللهم اغفر لي ذنبي، ووسِّع لي في داري، وبارك لي فيما رزقتني",
+          "اللهم إني أسألك من فضلك ورحمتك؛ فإنه لا يملكها إلاَّ أنت",
+          "اللهمَّ إني أعوذ بك من الهرم والتردِّي والهدم والغمِّ والغَرَق والحَرَق، وأعوذ بك أن يتخبَّطني الشيطان عند الموت، وأعوذ بك أن أموت في سبيلك مُدبرًا، وأعوذ بك أن أموت لَديغًا",
+          "اللهم إني أعوذ بك من الجوع؛ فإنه بئس الضجيع، وأعوذ بك من الخيانة؛ فإنها بئست البطانة",
+          "اللهم إني أعوذ بك من العجز والكسل والجُبن والبخل والهرَم والقسوة والغفلة والعَيلة والذِّلَّة والمسكنة، وأعوذ بك من الفقر والكفر والفسوق والشقاق والنفاق والسُّمعة والرياء، وأعوذ بك من الصَّمَم والبَكَم والجنون والجُذام والبَرَص وسيِّئ الأسقام",
+          "اللهم إني أعوذ بك من الفقر [والفاقة] والقِلَّة والذِّلَّة، وأعوذ بك من أن أظلِم أو أُظلَم",
+          "اللهم إني أعوذ بك من جار السوء في دار المقامة؛ فإن جار البادية يتحوَّل",
+          "اللهم إني أعوذ بك من قلبٍ لا يخشع، ومن دعاءٍ لا يُسمَعْ، ومن نفسٍ لا تشبع، ومن علمٍ لا ينفع، أعوذ بك من هؤلاء الأربع",
+          "اللهم إني أعوذ بك من يوم السوء، ومن ليلة السوء، ومن ساعة السوء، ومن صاحب السوء، ومن جار السوء في دار المقامة",
+          "اللهم إني أسألك الجنَّة وأستجير بك من النار",
+          "اللهمَّ فقهني في الدين",
+          "اللهم إني أعوذ بك أن أُشرك بك وأنا أعلم، وأستغفرك لما لا أعلم",
+          "اللهم انفعْني بما علَّمتني، وعلِّمني ما ينفعُني، وزدني علمًا",
+          "اللهمَّ إني أسألك علمًا نافعًا، ورزقًا طيبًا، وعملًا متقبَّلًا",
+          "اللهم إني أسألك يا الله بأنك الواحد الأحد الصمد، الذي لم يلد ولم يولد، ولم يكن له كفوًا أحد، أن تغفر لي ذنوبي، إنك أنت الغفور الرحيم",
+          "اللهم إني أسألك بأن لك الحمد، لا إله إلاَّ أنت [وحدك لا شريك لك] المنَّان [يا] بديع السماوات والأرض، يا ذا الجلال والإكرام، يا حيُّ يا قيُّوم، إني أسألك [الجنة، وأعوذ بك من النار]",
+          "اللهم إني أسألك بأنِّي أشهد أنك أنت الله لا إله إلاَّ أنت، الأحد الصمد، الذي لم يلد ولم يولد، ولم يكن له كفوًا أحد",
+          "رب اغفر لي وتب علي، إنك أنت التوّاب الغفور",
+          "اللهم بعلمك الغيب، وقدرتك على الخلق، أحْيِني ما علمْتَ الحياةَ خيراً لي، وتوفَّني إذا علمت الوفاة خيراً لي، اللهم إني أسألك خشيتَك في الغيب والشهادة، وأسألك كلمة الحق في الرضا والغضب، وأسألك القصد في الغِنى والفقر، وأسألك نعيماً لا ينفد، وأسألك قرَّة عينٍ لا تنقطع، وأسألك الرضا بعد القضاء، وأسألك بَرْدَ العيش بعد الموت، وأسألك لذَّة النظر إلى وجهك، والشوق إلى لقائك، في غير ضراء مضرَّة ولا فتنة مضلَّة، اللهم زيِّنَّا بزينة الإيمان، واجعلنا هداةً مهتدين",
+          "اللهمَّ ارزقني حبَّك، وحبَّ مَن ينفعُني حبُّه عندك، اللهم ما رزقتني ممَّا أُحِبُّ فاجعله قوَّةً لي فيما تحب، اللهم ما زَوَيْتَ عني ممّا أحب فاجعله فراغاً لي فيما تحب",
+          "اللهم طهّرني من الذنوب والخطايا، اللهم نقّني منها كما يُنقّى الثوبُ الأبيض من الدَّنَسِ، اللهم طهّرني بالثلج والبرَد والماء البارد",
+          "اللهم إني أعوذ بك من البخل والجُبن وسوء العمر، وفتنة الصدر، وعذاب القبر",
+          "اللهم ربَّ جبرائيل وميكائيل، وربَّ إسرافيل، أعوذ بك من حرِّ النار ومن عذاب القبر",
+          "اللهم ألهمني رُشدي، وأعِذني من شرِّ نفسي",
+          "اللهم إني أسألك علماً نافعاً، وأعوذ بك من علمٍ لا ينفع",
+          "اللهم ربَّ السماوات [السبع]، ورب الأرض، وربَّ العرش العظيم، ربَّنا وربَّ كل شيء، فالق الحبِّ والنَّوى، ومنزل التوراة والإنجيل والفرقان، أعوذ بك من شرِّ كل شيءٍ أنت آخذٌ بناصيته، اللهم أنت الأول فليس قبلك شيءٌ، وأنت الآخِرُ، فليس بعدَك شيء، وأنت الظاهر، فليس فوقك شيء، وأنت الباطن، فليس دونك شيءٌ، اقضِ عنّا الدَّين وأغننا من الفقر",
+          "اللهم ألِّف بين قلوبنا، وأصلِح ذات بيننا، واهدنا سبل السلام، ونجِّنا من الظُّلمات إلى النور، وجنِّبنا الفواحش ما ظهر منها وما بطن، وبارك لنا في أسماعنا وأبصارنا وقلوبنا وأزواجنا وذرياتنا، وتُب علينا إنك أنت التواب الرحيم، واجعلنا شاكرين لِنعمك، مُثنين بها عليك، قابلين لها، وأتممها علينا",
+          "اللهم إني أسألك خير المسألة، وخير الدعاء، وخير النجاح، وخير العمل، وخير الثواب، وخير الحياة، وخير الممات، وثبِّتْني، وثقِّل موازيني، وحقق إيماني، وارفع درجاتي، وتقبّل صلاتي، واغفر خطيئتي، وأسألك الدرجات العلا من الجنة، اللهم إني أسألك فواتح الخير وخواتمه وجوامعه، وأوله وظاهره وباطنه، والدَّرجات العلا من الجنة، آمين، اللهم إني اسألك خير ما آتي، وخير ما أفعل، وخير ما أعمل، وخير ما بطن، وخير ما ظهر، والدرجات العلا من الجنة، آمين، اللهم إني أسألك أن ترفع ذكري، وتضع وزري، وتصلح أمري، وتطهر قلبي، وتحصّن فرجي، وتنوِّر قلبي، وتغفر لي ذنبي، وأسألك الدَّرجات العلا من الجنة، آمين، اللهم إني أسألك أن تبارك في نفسي، وفي سمعي وفي بصري، وفي روحي، وفي خَلْقي وفي خُلُقي، وفي أهلي وفي محياي وفي مماتي، وفي عملي، فتقبّل حسناتي، وأسألك الدرجات العلا من الجنة آمين",
+          "اللهم جنِّبني منكرات الأخلاق والأهواء والأعمال والأدواء",
+          "اللهم قنِّعني بما رزقتني، وبارك لي فيه، واخلُف عليَّ كلَّ غائبة لي بخير",
+          "اللهم حاسِبْني حساباً يسيراً",
+          "اللهم أعنَّا على ذكرك وشكرك وحسن عبادتك",
+          "اللهم إني أسألك إيماناً لا يرتدُّ، ونعيماً لا ينفد، ومُرافقة محمد ﷺ في أعلى جنة الخلد",
+          "اللهم قِني شرَّ نفسي، واعزِم لي على أرشد أمري، اللهم اغفر لي ما أسرَرْتُ وما أعلنتُ، وما أخطأت وما عمدت، وما علمتُ وما جهلت",
+          "اللهم إني أعوذ بك من غَلَبة الدَّين وغَلَبة العدو، وشماتة الأعداء",
+          "اللهم اغفر لي واهدني وارزقني وعافني، أعوذ بالله من ضيق المقام يوم القيامة",
+          "اللهم متِّعني بسَمْعي وبصَري، واجعلهما الوارث مني، وانصرني على من يظلِمُني، وخذ منه بثأري",
+          "اللهم إني أسألك عِيشةً نقيَّةً، ومِيتةً سويَّةً، ومردًّا غير مُخزٍ ولا فاضح",
+          "اللهم لك الحمدُ كلُّه، اللهم لا قابض لما بسطتَ، ولا باسط لما قبْضتَ، ولا هادي لِمَن أضْلَلْتَ، ولا مُضلَّ لمن هديتَ، ولا مُعطي لما منْعْتَ، ولا مانع لما أعطيتَ، ولا مُقرِّب لما باعدت، ولا مباعد لما قرَّبْتَ، اللهم ابسط علينا من بركاتك ورحمتك وفضلك ورزقك، اللهم إني أسألك النعيم المقيم الذي لا يحول ولا يزول، اللهم إني اسألك النعيم يومَ العَيْلَةِ، والأمن يوم الخوف، اللهم إني عائذٌ بك من شرِّ ما أعطيتَنا، وشرِّ ما منْعْتَنا، اللهم حبِّب إلينا الإيمان وزيِّنْه في قلوبنا، وكرِّه إلينا الكفر والفسوق والعصيان واجعلنا من الراشدين، اللهم توفّنا مسلمين، وأحينا مسلمين، وألحقنا بالصالحين غير خزايا ولا مفتونين، اللهم قاتل الكفرة الذين يكذّبون رسلك، ويصدّون عن سبيلك، واجعل عليهم رجزك وعذابك، اللهم قاتل الكفرة الذين أوتوا الكتاب إله الحق [آمين]",
+          "اللهم اغفر لي وارحمني واهدني وعافني وارزُقْني، واجبرني وارفعني",
+          "اللهم زدْنا ولا تنقُصنا، وأكرِمنا ولا تُهِنّا، وأعطِنا ولا تحرمنا، وآثِرنا ولا تُؤثر علينا، وأرضِنا وارض عنا",
+          "اللهم أحسَنْتَ خَلْقِي فأحسِنْ خُلُقِي",
+          "اللهم ثبّتني واجعلني هاديا مهديّا",
+          "اللهم إنِّي أسألك الثبات في الأمر، والعزيمة على الرشد، وأسألك مُوجِبات رحمتك، وعزائم مغفرتك، وأسألك شكر نعمتك، وحسنَ عبادتك، وأسألك قلباً سليماً، ولساناً صادقاً، وأسألك مِن خيرِ ما تعلَم، وأعوذ بك من شرِّ ما تعلم، وأستغفرُك لما تعلَم، إنَّك أنتَ علّام الغيوب",
+          "اللهم إني أسألك الفردوس أعلى الجنة",
+          "اللهم جدِّد الإيمان في قلبي",
+          "اللهم إني أعوذ بك من صلاة لا تنفع",
+          "اللهم إني أعوذ بك من جار السوء، ومن زوج تُشَيِّبني قبلَ المشيب، ومن ولد يكون عليّ ربًّا، ومن مالٍ يكون عليّ عذاباً، ومن خليل ماكرٍ عينُه تراني، وقلبُه يرعاني، إن رأى حسنةً دفنها، وإذا رأى سيّئة أذاعها",
+          "اللهم لا تُخزِني يوم القيامة",
+          "اللهم إني أسألك المعافاة في الدنيا والآخرة",
+          "اللهم إني أعوذ بك من عِلمٍ لا ينفع، وعملٍ لا يُرفع، وقلبٍ لا يخشع، وقولٍ لا يُسمع",
+          "اللهم إني أعوذ بك من الهمّ والحزَنِ، والعجز والكسل، والبُخْل والجُبْنِ، وضَلَعِ الدَّيْنِ وغلبة الرجال",
+          "اللهم إني أعوذ بك من عذاب النار، وأعوذ بك من عذاب القبر، وأعوذ بك من الفتن ما ظهر منها وما بطن، وأعوذ بك من فتنة الدجال",
+          "اللهم إني أسألك شهادة في سبيلك",
+          "اللهم اغفر لي، اللهم اجعلني يوم القيامة فوق كثيرٍ من خلقك من الناس، اللهم اغفر لي ذنبي، وأدخِلني يوم القيامة مُدخلاً كريماً",
+          "اللهم اهدني فيمن هديت، وعافني فيمن عافيت، وتولّني فيمن تولّيت، وبارك لي فيما أعطيت، وقِني شرَّ ما قضيت، إنه لا يذلُّ من واليت، تباركت ربّنا وتعاليت",
+          "رب اغفر لي خطيئتي يوم الدين",
+          "أستغفر الله العظيم الذي لا إله إلا هو الحي القيوم، وأتوب إليه",
+          "اللهم اغفر لي ذنبي، وأذهِب غيظَ قلبي، وأعذني من مُضِلّات الفتن",
+          "اللهم أحيِني على سنة نبيّك ﷺ، وتوفَّني على ملته، وأعذني من مضلات الفتن",
+          "اللهم صل على محمد وعلى آل محمد، كما صليت على إبراهيم وعلى آل إبراهيم، إنك حميدٌ مجيد، وبارك على محمد وعلى آل محمد، كما باركت على إبراهيم وعلى آل إبراهيم [في العالمين]، إنك حميد مجيد"
+        ].join(" • ");
+
+        /* الورد نص طويل: في الرسائل و«آخر الأذكار» يظهر باسمه لا بنصه كله. */
+        function displayName(text) {
+          if (text === MORNING_TEXT) return "أذكار الصباح";
+          if (text === EVENING_TEXT) return "أذكار المساء";
+          if (text === QURAN_TEXT) return "أدعية القرآن";
+          if (text === PROPHETIC_TEXT) return "أدعية نبوية";
+          for (var i = 0; i < PRESETS.length; i++) {
+            if (PRESETS[i].text === text && PRESETS[i].label) return PRESETS[i].label;
+          }
+          return text;
+        }
+
+        var STORAGE_KEY = "adhkar-misbaha-v1";
+        var reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+        function presetGoal(text) {
+          if (text === MORNING_TEXT || text === EVENING_TEXT ||
+              text === QURAN_TEXT || text === PROPHETIC_TEXT) return null;
+          for (var i = 0; i < PRESETS.length; i++) {
+            if (PRESETS[i].text === text) return PRESETS[i].goal;
+          }
+          return 33;
+        }
+        function isPreset(text) {
+          return PRESETS.some(function (p) { return p.text === text; });
+        }
+        function todayKey() {
+          var d = new Date();
+          return d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate();
+        }
+        function fmt(n) { return Number(n).toLocaleString("en-US"); }
+
+        var state = {
+          current: PRESETS[PRESETS.length - 1].text,
+          motion: true, /* banner runs by default; the toggle choice is saved */
+          speed: 1.5, /* banner speed multiplier; 1x is the original pace */
+          customText: "",
+          todayDate: todayKey(),
+          todayTotal: 0,
+          entries: {}
+        };
+
+        function load() {
+          try {
+            var raw = window.localStorage.getItem(STORAGE_KEY);
+            if (!raw) return;
+            var saved = JSON.parse(raw);
+            if (!saved || typeof saved !== "object") return;
+            if (typeof saved.current === "string" && saved.current.trim()) state.current = saved.current;
+            if (typeof saved.motion === "boolean") state.motion = saved.motion;
+            if (saved.speed === 1 || saved.speed === 1.5 || saved.speed === 2 || saved.speed === 2.5 || saved.speed === 3) state.speed = saved.speed;
+            if (typeof saved.customText === "string") state.customText = saved.customText;
+            if (typeof saved.todayDate === "string") state.todayDate = saved.todayDate;
+            if (isFinite(saved.todayTotal) && saved.todayTotal >= 0) state.todayTotal = Math.floor(saved.todayTotal);
+            if (saved.entries && typeof saved.entries === "object") {
+              Object.keys(saved.entries).forEach(function (key) {
+                var e = saved.entries[key];
+                if (!e || typeof e !== "object") return;
+                state.entries[key] = {
+                  count: isFinite(e.count) && e.count > 0 ? Math.floor(e.count) : 0,
+                  goal: (e.goal === null || e.goal === undefined) ? null
+                        : (isFinite(e.goal) && e.goal > 0 ? Math.floor(e.goal) : presetGoal(key)),
+                  lastUsed: isFinite(e.lastUsed) ? e.lastUsed : 0
+                };
+              });
+            }
+          } catch (err) { /* storage unavailable: keep counting in memory */ }
+        }
+
+        function save() {
+          try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+          catch (err) { /* private mode etc.: session still works */ }
+        }
+
+        function entryFor(text) {
+          if (!state.entries[text]) {
+            state.entries[text] = { count: 0, goal: presetGoal(text), lastUsed: 0 };
+          }
+          return state.entries[text];
+        }
+        function currentEntry() { return entryFor(state.current); }
+
+        function ensureToday() {
+          var key = todayKey();
+          if (state.todayDate !== key) {
+            state.todayDate = key;
+            state.todayTotal = 0;
+          }
+        }
+
+        /* ---------- DOM ---------- */
+        var $ = function (id) { return document.getElementById(id); };
+        var dhikrBox = $("dhikrBox"), dhikrText = $("dhikrText"), motionToggle = $("motionToggle");
+        var speedBtns = document.querySelectorAll(".speed-btn");
+        var dhikrMarquee = $("dhikrMarquee"), marqueeTrack = $("marqueeTrack");
+        var device = $("device"), lcd = $("lcd"), lcdCount = $("lcdCount"), lcdGhost = $("lcdGhost");
+        var countBtn = $("countBtn"), resetBtn = $("resetBtn");
+        var remainingText = $("remainingText"), progressBar = $("progressBar"),
+            progressFill = $("progressFill"), progressPct = $("progressPct");
+        var undoBtn = $("undoBtn"), nextBtn = $("nextBtn"), nextName = $("nextName");
+        var message = $("message");
+        var presetsEl = $("presets"), goalRow = $("goalRow");
+        var morningBtn = $("morningBtn"), eveningBtn = $("eveningBtn");
+        var quranBtn = $("quranBtn"), propheticBtn = $("propheticBtn");
+        var customGoalPanel = $("customGoalPanel"), customGoalInput = $("customGoalInput");
+        var customDhikrInput = $("customDhikrInput");
+        var duaArrowBtn = $("duaArrowBtn"), duaPicker = $("duaPicker"),
+            duaSearchInput = $("duaSearchInput"), duaList = $("duaList"),
+            duaPickerStatus = $("duaPickerStatus"), duaPickerEmpty = $("duaPickerEmpty");
+        var todayTotalEl = $("todayTotal"), recentList = $("recentList"), recentEmpty = $("recentEmpty");
+
+        var history = [];           /* undo stack for the current dhikr */
+        var customPanelOpen = false;
+        var messageTimer = null;
+
+        function showMessage(text, isError) {
+          message.textContent = text || "";
+          message.classList.toggle("error", !!isError);
+          if (messageTimer) window.clearTimeout(messageTimer);
+          if (text && !isError) {
+            messageTimer = window.setTimeout(function () { message.textContent = ""; }, 4500);
+          }
+        }
+
+        function vibrate(pattern) {
+          if (navigator.vibrate) { try { navigator.vibrate(pattern); } catch (e) {} }
+        }
+
+        function nextPresetText() {
+          for (var i = 0; i < PRESETS.length; i++) {
+            if (PRESETS[i].text === state.current) {
+              return displayName(PRESETS[(i + 1) % PRESETS.length].text);
+            }
+          }
+          return displayName(PRESETS[0].text);
+        }
+
+        function pctText(pct, count) {
+          if (pct >= 100) return "100٪";
+          if (pct >= 10) return Math.round(pct) + "٪";
+          if (pct >= 1) return (Math.round(pct * 10) / 10) + "٪";
+          if (count > 0) return (Math.round(pct * 100) / 100) + "٪";
+          return "0٪";
+        }
+
+        /* ---------- Scrolling banner ---------- */
+        var marqueeBuiltFor = null;
+        var marqueeBuiltWidth = 0;
+        var marqueeBaseSeconds = 16; /* duration at 1x for the current text */
+
+        function applyMarqueeSpeed() {
+          marqueeTrack.style.setProperty(
+            "--marquee-duration", (marqueeBaseSeconds / state.speed) + "s");
+        }
+
+        function marqueeItem() {
+          var item = document.createElement("span");
+          item.className = "marquee-item";
+          var word = document.createElement("span");
+          word.textContent = state.current;
+          var sep = document.createElement("span");
+          sep.className = "marquee-sep";
+          sep.setAttribute("aria-hidden", "true");
+          sep.textContent = "◆";
+          item.appendChild(word);
+          item.appendChild(sep);
+          return item;
+        }
+
+        /* Two identical groups, each repeated until it is wider than the box,
+           so the -50% loop never shows a gap or a jump. Rebuilt only when the
+           dhikr or the box width changes — counting must not restart it. */
+        function buildMarquee(force) {
+          if (!state.motion) return;
+          var width = dhikrMarquee.clientWidth;
+          if (!width) return;
+          if (!force && marqueeBuiltFor === state.current &&
+              marqueeBuiltWidth === width && marqueeTrack.children.length) return;
+
+          marqueeTrack.innerHTML = "";
+          var groups = [];
+          for (var g = 0; g < 2; g++) {
+            var group = document.createElement("div");
+            group.className = "marquee-group";
+            group.appendChild(marqueeItem());
+            marqueeTrack.appendChild(group);
+            groups.push(group);
+          }
+          var guard = 0;
+          while (groups[0].offsetWidth < width + 60 && guard < 40) {
+            groups[0].appendChild(marqueeItem());
+            groups[1].appendChild(marqueeItem());
+            guard++;
+          }
+          /* 1x pace: about 55px per second whatever the text; the speed
+             buttons divide this duration (default 1.5x, a bit faster). */
+          marqueeBaseSeconds = Math.max(9, groups[0].offsetWidth / 55);
+          applyMarqueeSpeed();
+          marqueeBuiltFor = state.current;
+          marqueeBuiltWidth = width;
+        }
+
+        /* ---------- Render ---------- */
+        function render() {
+          ensureToday();
+          var entry = currentEntry();
+          var count = entry.count, goal = entry.goal;
+
+          dhikrText.textContent = state.current;
+          /* The four wirds — morning, evening, Quran duas and Prophetic
+             duas — always take the same size class, so the dua text is
+             exactly the adhkar size whatever its length. */
+          var isWird = state.current === MORNING_TEXT ||
+                       state.current === EVENING_TEXT ||
+                       state.current === QURAN_TEXT ||
+                       state.current === PROPHETIC_TEXT;
+          var sizeClass = isWird || state.current.length > 80 ? " xlong"
+                        : state.current.length > 42 ? " long" : "";
+          if (dhikrText.className !== "dhikr-text" + sizeClass) {
+            dhikrText.className = "dhikr-text" + sizeClass;
+          }
+          if (marqueeTrack.className !== "marquee-track" + sizeClass) {
+            marqueeTrack.className = "marquee-track" + sizeClass;
+            marqueeBuiltFor = null; /* font size changed: re-measure the banner */
+          }
+          dhikrBox.classList.toggle("motion", state.motion);
+          motionToggle.textContent = state.motion ? "إيقاف الحركة" : "تشغيل الحركة";
+          motionToggle.setAttribute("aria-pressed", state.motion ? "true" : "false");
+          Array.prototype.forEach.call(speedBtns, function (btn) {
+            var selected = Number(btn.getAttribute("data-speed")) === state.speed;
+            btn.classList.toggle("selected", selected);
+            btn.setAttribute("aria-pressed", selected ? "true" : "false");
+          });
+          buildMarquee(false);
+          applyMarqueeSpeed();
+
+          var countStr = String(count);
+          lcdCount.textContent = countStr;
+          lcdCount.style.fontSize =
+            countStr.length <= 5 ? "47px" :
+            countStr.length === 6 ? "39px" :
+            countStr.length === 7 ? "33px" : "27px";
+          lcdGhost.style.visibility = countStr.length > 5 ? "hidden" : "visible";
+          lcd.setAttribute("aria-label", "العدد الحالي " + fmt(count));
+
+          var done = goal !== null && count >= goal;
+          if (goal === null) {
+            remainingText.textContent = "العدّ مفتوح بدون هدف — وصلت " + fmt(count);
+            remainingText.classList.remove("done");
+            progressFill.style.width = "0%";
+            progressPct.textContent = "بدون هدف";
+            progressBar.setAttribute("aria-valuenow", "0");
+            progressBar.setAttribute("aria-valuetext", "بدون هدف، العدد " + fmt(count));
+          } else {
+            var remaining = Math.max(goal - count, 0);
+            var pct = Math.min((count / goal) * 100, 100);
+            remainingText.textContent = done
+              ? (count > goal
+                  ? "أتممت الهدف " + fmt(goal) + " وزدت عليه — تقبل الله"
+                  : "أتممت الهدف " + fmt(goal) + " — تقبل الله")
+              : "الباقي " + fmt(remaining) + " من " + fmt(goal);
+            remainingText.classList.toggle("done", done);
+            progressFill.style.width = pct + "%";
+            progressPct.textContent = pctText(pct, count);
+            progressBar.setAttribute("aria-valuenow", String(Math.round(pct)));
+            progressBar.setAttribute("aria-valuetext",
+              fmt(count) + " من " + fmt(goal) + "، " + pctText(pct, count));
+          }
+
+          undoBtn.disabled = history.length === 0 && count === 0;
+          nextName.textContent = "التالي: " + nextPresetText();
+          nextBtn.classList.toggle("pulse", done && !reducedMotion);
+
+          /* Daily wird buttons */
+          [[morningBtn, MORNING_TEXT], [eveningBtn, EVENING_TEXT],
+           [quranBtn, QURAN_TEXT], [propheticBtn, PROPHETIC_TEXT]].forEach(function (pair) {
+            var selected = state.current === pair[1];
+            pair[0].classList.toggle("selected", selected);
+            pair[0].setAttribute("aria-pressed", selected ? "true" : "false");
+          });
+
+          /* Preset buttons */
+          Array.prototype.forEach.call(presetsEl.children, function (btn) {
+            var text = btn.getAttribute("data-dhikr");
+            var e = state.entries[text];
+            var c = e ? e.count : 0;
+            var g = e ? e.goal : presetGoal(text);
+            var selected = text === state.current;
+            btn.classList.toggle("selected", selected);
+            btn.setAttribute("aria-pressed", selected ? "true" : "false");
+            btn.querySelector(".meta").textContent =
+              g === null ? "العدد: " + fmt(c) + " · بدون هدف" : "العدد " + fmt(c) + " من " + fmt(g);
+          });
+
+          /* Goal pills */
+          var isCustomGoal = goal !== null && GOAL_PRESETS.indexOf(goal) === -1;
+          Array.prototype.forEach.call(goalRow.children, function (pill) {
+            var v = pill.getAttribute("data-goal");
+            var selected =
+              (v === "none" && goal === null) ||
+              (v === "custom" && isCustomGoal) ||
+              (v !== "none" && v !== "custom" && goal === Number(v));
+            pill.classList.toggle("selected", selected);
+            pill.setAttribute("aria-pressed", selected ? "true" : "false");
+          });
+          customGoalPanel.hidden = !(customPanelOpen || isCustomGoal);
+          if (isCustomGoal && document.activeElement !== customGoalInput) {
+            customGoalInput.value = String(goal);
+          }
+
+          todayTotalEl.textContent = fmt(state.todayTotal);
+
+          /* Recent list */
+          var recent = Object.keys(state.entries)
+            .filter(function (key) { return state.entries[key].count > 0; })
+            .sort(function (a, b) { return state.entries[b].lastUsed - state.entries[a].lastUsed; })
+            .slice(0, 6);
+          recentList.innerHTML = "";
+          recent.forEach(function (key) {
+            var e = state.entries[key];
+            var li = document.createElement("li");
+            var btn = document.createElement("button");
+            btn.type = "button";
+            btn.setAttribute("aria-label", "الانتقال إلى ذكر: " + displayName(key));
+            var name = document.createElement("span");
+            name.className = "rname";
+            name.textContent = displayName(key);
+            var badge = document.createElement("span");
+            badge.className = "rcount";
+            badge.textContent = e.goal === null ? "العدد " + fmt(e.count)
+              : "العدد " + fmt(e.count) + " من " + fmt(e.goal);
+            btn.appendChild(name);
+            btn.appendChild(badge);
+            btn.addEventListener("click", function () { selectDhikr(key, true); });
+            li.appendChild(btn);
+            recentList.appendChild(li);
+          });
+          recentEmpty.style.display = recent.length ? "none" : "";
+          markSelectedDua();
+        }
+
+        function scrollToDevice() {
+          device.scrollIntoView({
+            behavior: reducedMotion ? "auto" : "smooth",
+            block: "center"
+          });
+        }
+
+        /* ---------- Actions ---------- */
+        function selectDhikr(text, scroll) {
+          state.current = text;
+          var entry = currentEntry();
+          entry.lastUsed = Date.now();
+          history = [];
+          customPanelOpen = false;
+          save();
+          render();
+          if (scroll) scrollToDevice();
+        }
+
+        function increment() {
+          ensureToday();
+          var entry = currentEntry();
+          history.push({ prevCount: entry.count, todayDelta: 1 });
+          if (history.length > 5000) history.shift();
+          entry.count += 1;
+          entry.lastUsed = Date.now();
+          state.todayTotal += 1;
+          save();
+          render();
+          lcdCount.classList.remove("pop");
+          void lcdCount.offsetWidth;
+          lcdCount.classList.add("pop");
+          if (entry.goal !== null && entry.count === entry.goal) {
+            vibrate([60, 60, 60, 60, 140]);
+            showMessage("أتممت هدف «" + displayName(state.current) + "» — تقبل الله منك.");
+          } else {
+            vibrate(9);
+          }
+        }
+
+        function resetCount() {
+          var entry = currentEntry();
+          if (entry.count === 0) return;
+          history.push({ prevCount: entry.count, todayDelta: 0 });
+          entry.count = 0;
+          entry.lastUsed = Date.now();
+          save();
+          render();
+          vibrate(25);
+          showMessage("اتصفّر عدّاد «" + displayName(state.current) + "». تقدر ترجع بـ«تراجع».");
+        }
+
+        function undo() {
+          ensureToday();
+          var entry = currentEntry();
+          var last = history.pop();
+          if (last) {
+            entry.count = last.prevCount;
+            state.todayTotal = Math.max(0, state.todayTotal - last.todayDelta);
+          } else if (entry.count > 0) {
+            entry.count -= 1;
+          } else {
+            return;
+          }
+          entry.lastUsed = Date.now();
+          save();
+          render();
+          vibrate(9);
+        }
+
+        function completeAndNext() {
+          ensureToday();
+          var entry = currentEntry();
+          var finished = displayName(state.current);
+          if (entry.goal !== null && entry.count < entry.goal) {
+            state.todayTotal += entry.goal - entry.count;
+            entry.count = entry.goal;
+          }
+          entry.lastUsed = Date.now();
+          var next = nextPresetText();
+          state.current = next;
+          currentEntry().lastUsed = Date.now();
+          history = [];
+          customPanelOpen = false;
+          save();
+          render();
+          vibrate([50, 50, 110]);
+          showMessage("أتممت «" + finished + "» — دلوقتي «" + next + "».");
+          scrollToDevice();
+        }
+
+        function setGoal(goal) {
+          var entry = currentEntry();
+          entry.goal = goal;
+          entry.lastUsed = Date.now();
+          save();
+          render();
+        }
+
+        function parseNumber(raw) {
+          var normalized = String(raw || "")
+            .replace(/[٠-٩]/g, function (d) { return "٠١٢٣٤٥٦٧٨٩".indexOf(d); })
+            .replace(/[۰-۹]/g, function (d) { return "۰۱۲۳۴۵۶۷۸۹".indexOf(d); })
+            .replace(/[,\s٬]/g, "");
+          if (!/^\d+$/.test(normalized)) return null;
+          var n = parseInt(normalized, 10);
+          return n >= 1 && n <= 999999 ? n : null;
+        }
+
+        /* ---------- Build preset buttons ---------- */
+        PRESETS.forEach(function (preset) {
+          var btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = preset.wide ? "preset preset-wide" : "preset";
+          btn.setAttribute("data-dhikr", preset.text);
+          btn.setAttribute("aria-pressed", "false");
+          var name = document.createElement("span");
+          name.className = "name";
+          name.textContent = preset.text;
+          var meta = document.createElement("span");
+          meta.className = "meta";
+          btn.appendChild(name);
+          btn.appendChild(meta);
+          btn.addEventListener("click", function () {
+            if (state.current !== preset.text) {
+              selectDhikr(preset.text, true);
+              showMessage("الذكر الحالي: «" + displayName(preset.text) + "» — عدّاده محفوظ زي ما سبته.");
+            } else {
+              scrollToDevice();
+            }
+          });
+          presetsEl.appendChild(btn);
+        });
+
+        /* ---------- Wire up ---------- */
+        countBtn.addEventListener("click", increment);
+        resetBtn.addEventListener("click", resetCount);
+        undoBtn.addEventListener("click", undo);
+        nextBtn.addEventListener("click", completeAndNext);
+
+        motionToggle.addEventListener("click", function () {
+          state.motion = !state.motion;
+          save();
+          render();
+        });
+
+        Array.prototype.forEach.call(speedBtns, function (btn) {
+          btn.addEventListener("click", function () {
+            state.speed = Number(btn.getAttribute("data-speed"));
+            save();
+            render();
+          });
+        });
+
+        /* Touching the banner holds it still; lifting the finger resumes it.
+           Hover pausing is handled in CSS. */
+        dhikrMarquee.addEventListener("pointerdown", function () {
+          dhikrMarquee.classList.add("is-paused");
+        });
+        ["pointerup", "pointercancel", "pointerleave"].forEach(function (type) {
+          dhikrMarquee.addEventListener(type, function () {
+            dhikrMarquee.classList.remove("is-paused");
+          });
+        });
+
+        var marqueeResizeTimer = null;
+        window.addEventListener("resize", function () {
+          if (marqueeResizeTimer) window.clearTimeout(marqueeResizeTimer);
+          marqueeResizeTimer = window.setTimeout(function () {
+            if (Math.abs(dhikrMarquee.clientWidth - marqueeBuiltWidth) > 2) {
+              buildMarquee(true);
+            }
+          }, 200);
+        });
+
+        goalRow.addEventListener("click", function (event) {
+          var pill = event.target.closest(".pill");
+          if (!pill) return;
+          var v = pill.getAttribute("data-goal");
+          if (v === "custom") {
+            customPanelOpen = true;
+            render();
+            customGoalInput.focus();
+            customGoalInput.select();
+          } else if (v === "none") {
+            customPanelOpen = false;
+            setGoal(null);
+            showMessage("الهدف اتشال — العدّ مفتوح.");
+          } else {
+            customPanelOpen = false;
+            setGoal(Number(v));
+            showMessage("الهدف بقى " + fmt(Number(v)) + " لـ«" + displayName(state.current) + "».");
+          }
+        });
+
+        function applyCustomGoal() {
+          var n = parseNumber(customGoalInput.value);
+          if (n === null) {
+            showMessage("اكتب عدد صحيح من 1 لحد 999,999.", true);
+            customGoalInput.focus();
+            return;
+          }
+          setGoal(n);
+          showMessage("الهدف بقى " + fmt(n) + " لـ«" + displayName(state.current) + "».");
+          customGoalInput.blur();
+        }
+        $("customGoalBtn").addEventListener("click", applyCustomGoal);
+        customGoalInput.addEventListener("keydown", function (event) {
+          if (event.key === "Enter") { event.preventDefault(); applyCustomGoal(); }
+        });
+
+        $("showDhikrBtn").addEventListener("click", function () {
+          var text = customDhikrInput.value.replace(/\s+/g, " ").trim();
+          if (!text) {
+            showMessage("اكتب الذكر الأول في الخانة.", true);
+            customDhikrInput.focus();
+            return;
+          }
+          state.customText = text;
+          selectDhikr(text, true);
+          showMessage("الذكر الحالي: «" + displayName(text) + "».");
+        });
+
+        $("clearDhikrBtn").addEventListener("click", function () {
+          customDhikrInput.value = "";
+          state.customText = "";
+          if (!isPreset(state.current)) {
+            state.current = PRESETS[PRESETS.length - 1].text;
+            currentEntry().lastUsed = Date.now();
+            history = [];
+          }
+          save();
+          render();
+          showMessage("اتمسح الذكر المخصص من الخانة.");
+        });
+
+        document.addEventListener("keydown", function (event) {
+          if (event.code !== "Space" || event.repeat) return;
+          var t = event.target;
+          var tag = t && t.tagName;
+          if (tag === "INPUT" || tag === "TEXTAREA" || tag === "BUTTON" || tag === "SELECT" ||
+              (t && t.isContentEditable)) return;
+          event.preventDefault();
+          countBtn.classList.add("pressed");
+          increment();
+          window.setTimeout(function () { countBtn.classList.remove("pressed"); }, 110);
+        });
+
+        /* ---------- Daily adhkar (morning / evening wird) ---------- */
+        morningBtn.addEventListener("click", function () {
+          selectDhikr(MORNING_TEXT, true);
+          showMessage("الذكر الحالي: أذكار الصباح — الورد كامل بيمر في الشريط فوق العداد.");
+        });
+        eveningBtn.addEventListener("click", function () {
+          selectDhikr(EVENING_TEXT, true);
+          showMessage("الذكر الحالي: أذكار المساء — الورد كامل بيمر في الشريط فوق العداد.");
+        });
+        quranBtn.addEventListener("click", function () {
+          selectDhikr(QURAN_TEXT, true);
+          showMessage("الذكر الحالي: أدعية القرآن — 48 دعاء بيمرّوا في الشريط فوق العداد، وكل دعاء جنبه السورة ورقم الآية.");
+        });
+        propheticBtn.addEventListener("click", function () {
+          selectDhikr(PROPHETIC_TEXT, true);
+          showMessage("الذكر الحالي: أدعية نبوية — 101 دعاء بيمرّوا في الشريط فوق العداد.");
+        });
+
+        /* ---------- Dua picker (arrow beside the custom-dhikr field) ---------- */
+        var duaListBuilt = false;
+        var duaMarkedFor = null;
+
+        function normalizeArabic(s) {
+          return String(s)
+            .replace(/[\u064B-\u0652\u0670\u0640]/g, "")
+            .replace(/[إأآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي")
+            .replace(/ؤ/g, "و").replace(/ئ/g, "ي")
+            .replace(/[^\u0621-\u064A0-9\s]/g, " ")
+            .replace(/\s+/g, " ").trim().toLowerCase();
+        }
+
+        function buildDuaList() {
+          if (duaListBuilt) return;
+          duaListBuilt = true;
+          DUAS.forEach(function (text, i) {
+            var n = i + 1;
+            var btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "dua-item";
+            btn.setAttribute("data-dua", String(n));
+            btn.setAttribute("data-search", normalizeArabic(text));
+            btn.setAttribute("aria-label", "اختيار الدعاء رقم " + n + ": " + text);
+            var num = document.createElement("span");
+            num.className = "dua-num";
+            num.textContent = String(n);
+            var start = document.createElement("span");
+            start.className = "dua-start";
+            start.textContent = text;
+            btn.appendChild(num);
+            btn.appendChild(start);
+            btn.addEventListener("click", function () { chooseDua(n); });
+            duaList.appendChild(btn);
+          });
+          filterDuas();
+          markSelectedDua(true);
+        }
+
+        function markSelectedDua(force) {
+          if (!duaListBuilt) return;
+          if (!force && duaMarkedFor === state.customText) return;
+          duaMarkedFor = state.customText;
+          Array.prototype.forEach.call(duaList.children, function (btn) {
+            var selected = state.customText !== "" &&
+              DUAS[Number(btn.getAttribute("data-dua")) - 1] === state.customText;
+            btn.classList.toggle("selected", selected);
+            if (selected) btn.setAttribute("aria-current", "true");
+            else btn.removeAttribute("aria-current");
+          });
+        }
+
+        function filterDuas() {
+          var raw = duaSearchInput.value.trim();
+          var digits = raw
+            .replace(/[٠-٩]/g, function (d) { return "٠١٢٣٤٥٦٧٨٩".indexOf(d); })
+            .replace(/[۰-۹]/g, function (d) { return "۰۱۲۳۴۵۶۷۸۹".indexOf(d); });
+          var query = normalizeArabic(raw);
+          var shown = 0;
+          Array.prototype.forEach.call(duaList.children, function (btn) {
+            var n = btn.getAttribute("data-dua");
+            var match = !raw ||
+              (/^\d+$/.test(digits) && n.indexOf(digits) === 0) ||
+              (query && btn.getAttribute("data-search").indexOf(query) !== -1);
+            btn.style.display = match ? "" : "none";
+            if (match) shown++;
+          });
+          duaPickerStatus.textContent = raw
+            ? (shown ? "ظهر " + fmt(shown) + " دعاء مطابق لبحثك" : "")
+            : "130 دعاء بترتيب الكتاب، من أدعية الآيات القرآنية حتى صفحة 70";
+          duaPickerEmpty.hidden = shown !== 0;
+        }
+
+        function setDuaPickerOpen(open) {
+          if (open) buildDuaList();
+          duaPicker.hidden = !open;
+          duaArrowBtn.setAttribute("aria-expanded", open ? "true" : "false");
+          if (open) {
+            duaPicker.scrollIntoView({
+              behavior: reducedMotion ? "auto" : "smooth",
+              block: "nearest"
+            });
+          }
+        }
+
+        function chooseDua(n) {
+          var text = DUAS[n - 1];
+          customDhikrInput.value = text;
+          state.customText = text;
+          setDuaPickerOpen(false);
+          selectDhikr(text, true);
+          showMessage("الذكر الحالي: الدعاء رقم " + n + " من كتاب الدعاء — عدّاده محفوظ زي ما سبته.");
+        }
+
+        duaArrowBtn.addEventListener("click", function () {
+          setDuaPickerOpen(duaPicker.hidden);
+        });
+        duaSearchInput.addEventListener("input", filterDuas);
+        duaSearchInput.addEventListener("keydown", function (event) {
+          if (event.key === "Escape") {
+            setDuaPickerOpen(false);
+            duaArrowBtn.focus();
+          }
+        });
+
+        /* ---------- Init ---------- */
+        load();
+        ensureToday();
+        entryFor(state.current);
+        customDhikrInput.value = state.customText || "";
+        render();
+        save();
+        /* Re-measure once the web font lands, so widths stay exact. */
+        if (document.fonts && document.fonts.ready) {
+          document.fonts.ready.then(function () { buildMarquee(true); });
+        }
+      })();
+    </script>
+  </body>
+</html>
